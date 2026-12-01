@@ -1,5 +1,5 @@
-import { fail, pass } from './check';
-import { checkGstinPanMatch, checkGstinStateMatchesAddress, checkPanEntityType } from './cross';
+import { fail, pass } from './check.js';
+import { checkGstinPanMatch, checkGstinStateMatchesAddress, checkPanEntityType } from './cross.js';
 import {
   GSTIN_RE,
   PAN_RE,
@@ -10,12 +10,18 @@ import {
   checkIfscFormat,
   checkPanFormat,
   checkPinFormat,
-} from './format';
-import { checkHomoglyphs } from './names';
-import type { Check, DocType, MerchantForm } from './types';
-import { DOC_TYPES } from './types';
+} from './format.js';
+import { checkHomoglyphs } from './names.js';
+import { DOC_TYPES } from './types.js';
 
-const REQUIRED_FIELDS: Array<[keyof MerchantForm, string]> = [
+/**
+ * @typedef {import('./types.js').Check} Check
+ * @typedef {import('./types.js').DocType} DocType
+ * @typedef {import('./types.js').MerchantForm} MerchantForm
+ */
+
+/** @type {Array<[keyof MerchantForm, string]>} */
+const REQUIRED_FIELDS = [
   ['legalName', 'legal name'],
   ['entityType', 'business type'],
   ['addressLine', 'address'],
@@ -31,14 +37,20 @@ const REQUIRED_FIELDS: Array<[keyof MerchantForm, string]> = [
   ['ifsc', 'IFSC'],
 ];
 
-const DOC_LABELS: Record<DocType, string> = {
+/** @type {Record<DocType, string>} */
+const DOC_LABELS = {
   tax_certificate: 'GST registration certificate',
   bank_proof: 'bank proof (cancelled cheque or bank letter)',
 };
 
-/** Trim everything; upper-case and remove spaces from the identifiers. */
-export function cleanForm(form: MerchantForm): MerchantForm {
-  const id = (v: string) => v.replace(/\s+/g, '').toUpperCase();
+/**
+ * Trim everything; upper-case and remove spaces from the identifiers.
+ * @param {MerchantForm} form
+ * @returns {MerchantForm}
+ */
+export function cleanForm(form) {
+  /** @param {string} v */
+  const id = (v) => v.replace(/\s+/g, '').toUpperCase();
   return {
     ...form,
     legalName: form.legalName.trim(),
@@ -57,8 +69,13 @@ export function cleanForm(form: MerchantForm): MerchantForm {
   };
 }
 
-/** Stage 2: every required field and document is present. */
-export function runCompletenessChecks(form: MerchantForm, attached: DocType[]): Check[] {
+/**
+ * Stage 2: every required field and document is present.
+ * @param {MerchantForm} form
+ * @param {DocType[]} attached
+ * @returns {Check[]}
+ */
+export function runCompletenessChecks(form, attached) {
   const missingFields = REQUIRED_FIELDS.filter(([key]) => !String(form[key] ?? '').trim()).map(
     ([, label]) => label,
   );
@@ -88,9 +105,13 @@ export function runCompletenessChecks(form: MerchantForm, attached: DocType[]): 
   ];
 }
 
-/** Stage 3: formats and check digits. Checks that depend on a valid format are skipped when it fails. */
-export function runFormatChecks(form: MerchantForm): Check[] {
-  const checks: Check[] = [checkGstinFormat(form.gstin)];
+/**
+ * Stage 3: formats and check digits. Checks that depend on a valid format are skipped when it fails.
+ * @param {MerchantForm} form
+ * @returns {Check[]}
+ */
+export function runFormatChecks(form) {
+  const checks = [checkGstinFormat(form.gstin)];
   if (GSTIN_RE.test(form.gstin)) {
     checks.push(checkGstinChecksum(form.gstin), checkGstinStateCode(form.gstin));
   }
@@ -103,9 +124,14 @@ export function runFormatChecks(form: MerchantForm): Check[] {
   return checks;
 }
 
-/** Stage 5 (form-only part): fields that must agree with each other, plus look-alike letters. */
-export function runFormCrossChecks(form: MerchantForm): Check[] {
-  const checks: Check[] = [];
+/**
+ * Stage 5 (form-only part): fields that must agree with each other, plus look-alike letters.
+ * @param {MerchantForm} form
+ * @returns {Check[]}
+ */
+export function runFormCrossChecks(form) {
+  /** @type {Check[]} */
+  const checks = [];
   const gstinOk = GSTIN_RE.test(form.gstin);
   const panOk = PAN_RE.test(form.pan);
   if (gstinOk && panOk) checks.push(checkGstinPanMatch(form.gstin, form.pan));

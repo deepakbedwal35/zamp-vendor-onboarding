@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkHomoglyphs, nameJudgmentToCheck, namesMatch, normaliseName, scriptsUsed } from './names';
+import { checkHomoglyphs, nameJudgmentToCheck, namesMatch, normaliseName, scriptsUsed } from './names.js';
 
 describe('normaliseName', () => {
   it('removes M/S, punctuation and case, and expands Pvt/Ltd', () => {

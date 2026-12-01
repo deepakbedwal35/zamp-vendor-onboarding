@@ -1,10 +1,14 @@
-import type { Check, MerchantForm } from './types';
+/**
+ * @typedef {import('./types.js').Check} Check
+ * @typedef {import('./types.js').MerchantForm} MerchantForm
+ */
 
 /**
  * Synthetic happy-path merchant (scenario H). Fictional person; identifiers are made up
  * (the GSTIN check digit was computed by hand: 29ABCPS4321K1Z → G).
+ * @type {MerchantForm}
  */
-export const HAPPY_FORM: MerchantForm = {
+export const HAPPY_FORM = {
   legalName: 'Ravi Kumar Sharma',
   tradeName: 'Sharma Electricals',
   entityType: 'sole_proprietor',
@@ -21,6 +25,10 @@ export const HAPPY_FORM: MerchantForm = {
   ifsc: 'ABCD0123456',
 };
 
-export function check(overrides: Partial<Check> = {}): Check {
+/**
+ * @param {Partial<Check>} [overrides]
+ * @returns {Check}
+ */
+export function check(overrides = {}) {
   return { id: 't.check', label: 'Test check', result: 'pass', severity: 'info', reason: 'ok', ...overrides };
 }

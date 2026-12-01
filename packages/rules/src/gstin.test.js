@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { gstinCheckDigit, hasValidGstinChecksum, isKnownStateCode, stateNameForCode } from './gstin';
+import { gstinCheckDigit, hasValidGstinChecksum, isKnownStateCode, stateNameForCode } from './gstin.js';
 
 describe('GSTIN check digit', () => {
   it('matches a hand-computed synthetic example', () => {

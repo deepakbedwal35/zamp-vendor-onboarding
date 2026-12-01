@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkGstinPanMatch, checkGstinStateMatchesAddress, checkPanEntityType } from './cross';
+import { checkGstinPanMatch, checkGstinStateMatchesAddress, checkPanEntityType } from './cross.js';
 
 describe('PAN inside GSTIN', () => {
   it('passes when characters 3–12 equal the PAN', () => {
@@ -35,7 +35,7 @@ describe('PAN holder type vs business type', () => {
     ['ABCPS4321K', 'sole_proprietor'],
     ['ABCFS4321K', 'partnership'],
     ['ABCCS4321K', 'company'],
-  ] as const)('%s fits %s', (pan, entity) => {
+  ] )('%s fits %s', (pan, entity) => {
     expect(checkPanEntityType(pan, entity).result).toBe('pass');
   });
 

@@ -7,7 +7,7 @@ import {
   checkIfscFormat,
   checkPanFormat,
   checkPinFormat,
-} from './format';
+} from './format.js';
 
 describe('GSTIN format', () => {
   it('accepts a well-formed GSTIN', () => {

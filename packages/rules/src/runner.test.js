@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { decide } from './decision';
-import { HAPPY_FORM } from './fixtures';
-import { cleanForm, runCompletenessChecks, runFormCrossChecks, runFormatChecks } from './runner';
+import { decide } from './decision.js';
+import { HAPPY_FORM } from './fixtures.js';
+import { cleanForm, runCompletenessChecks, runFormCrossChecks, runFormatChecks } from './runner.js';
 
-const ids = (checks: { id: string }[]) => checks.map((c) => c.id);
+/** @param {{ id: string }[]} checks */
+const ids = (checks) => checks.map((c) => c.id);
 
 describe('form-level checks for the happy path (scenario H)', () => {
   it('every completeness, format and cross check passes → APPROVED, LOW', () => {

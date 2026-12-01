@@ -1,11 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { decide } from './decision';
-import { aiUnavailableCheck, bankHolderCheck, runDocumentChecks, type Extraction } from './documents';
-import { HAPPY_FORM } from './fixtures';
-import { nameJudgmentToCheck } from './names';
-import type { MerchantForm } from './types';
+import { decide } from './decision.js';
+import { aiUnavailableCheck, bankHolderCheck, runDocumentChecks } from './documents.js';
+import { HAPPY_FORM } from './fixtures.js';
+import { nameJudgmentToCheck } from './names.js';
 
-function extraction(docType: 'tax_certificate' | 'bank_proof', values: Record<string, string | null>, overrides: Partial<Extraction> = {}): Extraction {
+/**
+ * @typedef {import('./types.js').Extraction} Extraction
+ * @typedef {import('./types.js').MerchantForm} MerchantForm
+ */
+
+/**
+ * @param {'tax_certificate' | 'bank_proof'} docType
+ * @param {Record<string, string | null>} values
+ * @param {Partial<Extraction>} [overrides]
+ * @returns {Extraction}
+ */
+function extraction(docType, values, overrides = {}) {
   return {
     docTypeDetected: docType,
     isScanned: false,
@@ -15,12 +25,21 @@ function extraction(docType: 'tax_certificate' | 'bank_proof', values: Record<st
   };
 }
 
-const cert = (over: Record<string, string | null> = {}, extra: Partial<Extraction> = {}) =>
+/**
+ * @param {Record<string, string | null>} [over]
+ * @param {Partial<Extraction>} [extra]
+ */
+const cert = (over = {}, extra = {}) =>
   extraction('tax_certificate', { gstin: HAPPY_FORM.gstin, legal_name: 'RAVI KUMAR SHARMA', trade_name: 'SHARMA ELECTRICALS', state: 'Karnataka', ...over }, extra);
-const bank = (over: Record<string, string | null> = {}, extra: Partial<Extraction> = {}) =>
+/**
+ * @param {Record<string, string | null>} [over]
+ * @param {Partial<Extraction>} [extra]
+ */
+const bank = (over = {}, extra = {}) =>
   extraction('bank_proof', { account_holder: 'RAVI KUMAR SHARMA', account_number: HAPPY_FORM.bankAccountNumber, ifsc: HAPPY_FORM.ifsc, bank_name: 'Example Bank', ...over }, extra);
 
-const failedIds = (checks: { id: string; result: string }[]) => checks.filter((c) => c.result !== 'pass').map((c) => c.id);
+/** @param {{ id: string, result: string }[]} checks */
+const failedIds = (checks) => checks.filter((c) => c.result !== 'pass').map((c) => c.id);
 
 describe('scenario H: documents match the form', () => {
   it('passes every document check and asks the AI nothing', () => {
@@ -32,7 +51,8 @@ describe('scenario H: documents match the form', () => {
 });
 
 describe('scenario E1: spelling variant goes to the AI, never decided by rules', () => {
-  const form: MerchantForm = { ...HAPPY_FORM, legalName: 'Sri Lakshmi Enterprises', tradeName: undefined, entityType: 'partnership', bankAccountHolder: 'SHRI LAXMI ENTERPRISES' };
+  /** @type {MerchantForm} */
+  const form = { ...HAPPY_FORM, legalName: 'Sri Lakshmi Enterprises', tradeName: undefined, entityType: 'partnership', bankAccountHolder: 'SHRI LAXMI ENTERPRISES' };
 
   it('creates a name question for the bank holder, with one clean name per AI call', () => {
     const { question, check } = bankHolderCheck(form);
@@ -49,7 +69,7 @@ describe('scenario E1: spelling variant goes to the AI, never decided by rules',
 
   it('an AI "same holder" verdict leads to APPROVED that still needs a reviewer', () => {
     const { question } = bankHolderCheck(form);
-    const aiCheck = nameJudgmentToCheck(question!, { verdict: 'same_entity', confidence: 0.92, reasoning: 'spelling variants' }, form.entityType);
+    const aiCheck = nameJudgmentToCheck(/** @type {any} */ (question), { verdict: 'same_entity', confidence: 0.92, reasoning: 'spelling variants' }, form.entityType);
     const d = decide([aiCheck]);
     expect(d).toMatchObject({ status: 'APPROVED', needsConfirmation: true });
   });

@@ -1,7 +1,10 @@
-import { fail, pass } from './check';
-import { hasValidGstinChecksum, isKnownStateCode } from './gstin';
-import { maskAccount, maskGstin, maskPan } from './mask';
-import type { Check } from './types';
+import { fail, pass } from './check.js';
+import { hasValidGstinChecksum, isKnownStateCode } from './gstin.js';
+import { maskAccount, maskGstin, maskPan } from './mask.js';
+
+/**
+ * @typedef {import('./types.js').Check} Check
+ */
 
 export const GSTIN_RE = /^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
 export const PAN_RE = /^[A-Z]{5}\d{4}[A-Z]$/;
@@ -9,7 +12,11 @@ export const IFSC_RE = /^[A-Z]{4}0[A-Z0-9]{6}$/;
 export const ACCOUNT_RE = /^\d{9,18}$/;
 export const PIN_RE = /^[1-9]\d{5}$/;
 
-export function checkGstinFormat(gstin: string): Check {
+/**
+ * @param {string} gstin
+ * @returns {Check}
+ */
+export function checkGstinFormat(gstin) {
   const id = 'in.gstin.format';
   const label = 'GSTIN format';
   return GSTIN_RE.test(gstin)
@@ -19,8 +26,12 @@ export function checkGstinFormat(gstin: string): Check {
         { evidence: { length: gstin.length } });
 }
 
-/** Assumes the format already passed. A form typo is a fix, not fraud. */
-export function checkGstinChecksum(gstin: string): Check {
+/**
+ * Assumes the format already passed. A form typo is a fix, not fraud.
+ * @param {string} gstin
+ * @returns {Check}
+ */
+export function checkGstinChecksum(gstin) {
   const id = 'in.gstin.checksum';
   const label = 'GSTIN check digit';
   return hasValidGstinChecksum(gstin)
@@ -30,8 +41,12 @@ export function checkGstinChecksum(gstin: string): Check {
         { evidence: { gstin: maskGstin(gstin) } });
 }
 
-/** Assumes the format already passed. */
-export function checkGstinStateCode(gstin: string): Check {
+/**
+ * Assumes the format already passed.
+ * @param {string} gstin
+ * @returns {Check}
+ */
+export function checkGstinStateCode(gstin) {
   const id = 'in.gstin.state_code';
   const label = 'GSTIN state code';
   const code = gstin.slice(0, 2);
@@ -42,7 +57,11 @@ export function checkGstinStateCode(gstin: string): Check {
         { evidence: { code } });
 }
 
-export function checkPanFormat(pan: string): Check {
+/**
+ * @param {string} pan
+ * @returns {Check}
+ */
+export function checkPanFormat(pan) {
   const id = 'in.pan.format';
   const label = 'PAN format';
   return PAN_RE.test(pan)
@@ -51,7 +70,11 @@ export function checkPanFormat(pan: string): Check {
         'Please check your PAN. It should look like ABCDE1234F.', { evidence: { pan: maskPan(pan) } });
 }
 
-export function checkIfscFormat(ifsc: string): Check {
+/**
+ * @param {string} ifsc
+ * @returns {Check}
+ */
+export function checkIfscFormat(ifsc) {
   const id = 'in.ifsc.format';
   const label = 'IFSC format';
   return IFSC_RE.test(ifsc)
@@ -61,7 +84,11 @@ export function checkIfscFormat(ifsc: string): Check {
         { evidence: { ifsc } });
 }
 
-export function checkBankAccountFormat(account: string): Check {
+/**
+ * @param {string} account
+ * @returns {Check}
+ */
+export function checkBankAccountFormat(account) {
   const id = 'in.bank_account.format';
   const label = 'Bank account number format';
   return ACCOUNT_RE.test(account)
@@ -71,7 +98,11 @@ export function checkBankAccountFormat(account: string): Check {
         { evidence: { account: maskAccount(account), length: account.length } });
 }
 
-export function checkPinFormat(pin: string): Check {
+/**
+ * @param {string} pin
+ * @returns {Check}
+ */
+export function checkPinFormat(pin) {
   const id = 'in.pin.format';
   const label = 'PIN code format';
   return PIN_RE.test(pin)

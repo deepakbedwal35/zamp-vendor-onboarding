@@ -1,7 +1,14 @@
-import { fail, pass, warn } from './check';
-import type { Check, EntityType } from './types';
+import { fail, pass, warn } from './check.js';
 
-const EXPANSIONS: Record<string, string> = {
+/**
+ * @typedef {import('./types.js').Check} Check
+ * @typedef {import('./types.js').EntityType} EntityType
+ * @typedef {import('./types.js').NameJudgment} NameJudgment
+ * @typedef {import('./types.js').NameVerdict} NameVerdict
+ */
+
+/** @type {Record<string, string>} */
+const EXPANSIONS = {
   PVT: 'PRIVATE',
   LTD: 'LIMITED',
   CO: 'COMPANY',
@@ -10,8 +17,13 @@ const EXPANSIONS: Record<string, string> = {
 const LEADING_PREFIXES = ['M S', 'MESSRS', 'MS']; // "M/S" becomes "M S" once punctuation is removed
 const PERSONAL_HONORIFICS = ['SHRI', 'SRI', 'SMT', 'MR', 'MRS', 'MS', 'DR'];
 
-/** Deterministic name normalisation (spec §9.4). Never resolves spelling variants: that is the AI's job. */
-export function normaliseName(raw: string, entityType?: EntityType): string {
+/**
+ * Deterministic name normalisation (spec §9.4). Never resolves spelling variants: that is the AI's job.
+ * @param {string} raw
+ * @param {EntityType} [entityType]
+ * @returns {string}
+ */
+export function normaliseName(raw, entityType) {
   let s = raw.normalize('NFKC').toUpperCase().replace(/&/g, ' AND ');
   s = s.replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
   for (const prefix of LEADING_PREFIXES) {
@@ -25,17 +37,19 @@ export function normaliseName(raw: string, entityType?: EntityType): string {
     .filter(Boolean)
     .map((t) => EXPANSIONS[t] ?? t);
   if (entityType === 'sole_proprietor') {
-    while (tokens.length > 1 && PERSONAL_HONORIFICS.includes(tokens[0]!)) tokens = tokens.slice(1);
+    while (tokens.length > 1 && PERSONAL_HONORIFICS.includes(tokens[0])) tokens = tokens.slice(1);
   }
   return tokens.join(' ');
 }
 
-/** True when the name equals any candidate after normalisation. Otherwise the comparison is ambiguous. */
-export function namesMatch(
-  name: string,
-  candidates: Array<string | undefined>,
-  entityType?: EntityType,
-): boolean {
+/**
+ * True when the name equals any candidate after normalisation. Otherwise the comparison is ambiguous.
+ * @param {string} name
+ * @param {Array<string | undefined>} candidates
+ * @param {EntityType} [entityType]
+ * @returns {boolean}
+ */
+export function namesMatch(name, candidates, entityType) {
   const target = normaliseName(name, entityType);
   if (!target) return false;
   return candidates.some(
@@ -43,24 +57,16 @@ export function namesMatch(
   );
 }
 
-export type NameVerdict = 'same_entity' | 'different_entity' | 'individual_person' | 'unsure';
-
-export interface NameJudgment {
-  verdict: NameVerdict;
-  confidence: number;
-  reasoning: string;
-}
-
 /**
  * Turn the AI's answer to "are these the same holder?" into a Check (spec §10.2).
  * The rules, not the AI, decide what each verdict means.
+ * @param {{ id: string, label: string, fraudOnMismatch: boolean, evidence?: Record<string, unknown> }} base
+ * @param {NameJudgment} judgment
+ * @param {EntityType} entityType
+ * @param {number} [threshold]
+ * @returns {Check}
  */
-export function nameJudgmentToCheck(
-  base: { id: string; label: string; fraudOnMismatch: boolean; evidence?: Record<string, unknown> },
-  judgment: NameJudgment,
-  entityType: EntityType,
-  threshold = 0.8,
-): Check {
+export function nameJudgmentToCheck(base, judgment, entityType, threshold = 0.8) {
   const { id, label, fraudOnMismatch } = base;
   const evidence = {
     ...base.evidence,
@@ -117,12 +123,17 @@ export function nameJudgmentToCheck(
   }
 }
 
-const SCRIPTS = ['Latin', 'Greek', 'Cyrillic', 'Devanagari', 'Arabic', 'Han'] as const;
-const SCRIPT_RES = SCRIPTS.map((s) => [s, new RegExp('\\p{Script=' + s + '}', 'u')] as const);
+const SCRIPTS = Object.freeze(['Latin', 'Greek', 'Cyrillic', 'Devanagari', 'Arabic', 'Han']);
+const SCRIPT_RES = SCRIPTS.map((s) => /** @type {const} */ ([s, new RegExp('\\p{Script=' + s + '}', 'u')]));
 
-/** Writing systems used by the letters of a string, e.g. "Αcme" (Greek Α) → Greek + Latin. */
-export function scriptsUsed(text: string): string[] {
-  const found = new Set<string>();
+/**
+ * Writing systems used by the letters of a string, e.g. "Αcme" (Greek Α) → Greek + Latin.
+ * @param {string} text
+ * @returns {string[]}
+ */
+export function scriptsUsed(text) {
+  /** @type {Set<string>} */
+  const found = new Set();
   for (const ch of text.normalize('NFKC')) {
     if (!/\p{L}/u.test(ch)) continue;
     found.add(SCRIPT_RES.find(([, re]) => re.test(ch))?.[0] ?? 'Other');
@@ -130,8 +141,13 @@ export function scriptsUsed(text: string): string[] {
   return [...found];
 }
 
-/** Look-alike letters from another alphabet hidden in a name (spec §9.3, P1). */
-export function checkHomoglyphs(fieldLabel: string, value: string): Check {
+/**
+ * Look-alike letters from another alphabet hidden in a name (spec §9.3, P1).
+ * @param {string} fieldLabel
+ * @param {string} value
+ * @returns {Check}
+ */
+export function checkHomoglyphs(fieldLabel, value) {
   const id = 'fraud.homoglyph';
   const label = `Look-alike letters in ${fieldLabel}`;
   const scripts = scriptsUsed(value);

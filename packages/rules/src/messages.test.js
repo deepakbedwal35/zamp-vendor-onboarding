@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { templateMessage, verifyMessage } from './messages';
+import { templateMessage, verifyMessage } from './messages.js';
 
 const items = [
   { id: 'x.doc_gstin', text: 'Please confirm the correct GSTIN and upload the matching certificate.' },

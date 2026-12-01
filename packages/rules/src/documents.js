@@ -1,55 +1,40 @@
-import { fail, pass, warn } from './check';
-import { GSTIN_RE } from './format';
-import { hasValidGstinChecksum } from './gstin';
-import { maskAccount, maskGstin } from './mask';
-import { namesMatch, normaliseName } from './names';
-import type { Check, DocType, MerchantForm } from './types';
+import { fail, pass, warn } from './check.js';
+import { GSTIN_RE } from './format.js';
+import { hasValidGstinChecksum } from './gstin.js';
+import { maskAccount, maskGstin } from './mask.js';
+import { namesMatch, normaliseName } from './names.js';
 
-/** One field read from a document by the AI service (contracts §1). */
-export interface ExtractedField {
-  value: string | null;
-  confidence: number;
-}
+/**
+ * @typedef {import('./types.js').Check} Check
+ * @typedef {import('./types.js').DocType} DocType
+ * @typedef {import('./types.js').DocumentChecks} DocumentChecks
+ * @typedef {import('./types.js').Extraction} Extraction
+ * @typedef {import('./types.js').MerchantForm} MerchantForm
+ * @typedef {import('./types.js').NameQuestion} NameQuestion
+ */
 
-/** What the AI service returns for one document (contracts §1, camelCased). */
-export interface Extraction {
-  docTypeDetected: DocType | 'other';
-  isScanned: boolean;
-  hiddenText: { found: boolean; reasons: string[]; snippets: string[] };
-  fields: Record<string, ExtractedField>;
-}
-
-/** A name comparison the rules could not settle; the pipeline asks the AI name judge. */
-export interface NameQuestion {
-  id: string;
-  label: string;
-  nameA: string;
-  nameB: string;
-  fraudOnMismatch: boolean;
-  evidence: Record<string, unknown>;
-  /** Other names the business is known by (e.g. a distinct trade name), tried only if nameA doesn't match. */
-  alsoTry?: string[];
-}
-
-export interface DocumentChecks {
-  checks: Check[];
-  nameQuestions: NameQuestion[];
-}
-
-const DOC_LABEL: Record<DocType, string> = {
+/** @type {Record<DocType, string>} */
+const DOC_LABEL = {
   tax_certificate: 'GST certificate',
   bank_proof: 'bank proof',
 };
 
-const USED_FIELDS: Record<DocType, string[]> = {
+/** @type {Record<DocType, string[]>} */
+const USED_FIELDS = {
   tax_certificate: ['gstin', 'legal_name'],
   bank_proof: ['account_holder', 'account_number', 'ifsc'],
 };
 
-const cleanId = (v: string) => v.replace(/\s+/g, '').toUpperCase();
+/** @param {string} v */
+const cleanId = (v) => v.replace(/\s+/g, '').toUpperCase();
 
-/** Token overlap between two names (0..1), used only to spot a clearly different business. */
-function nameOverlap(a: string, b: string): number {
+/**
+ * Token overlap between two names (0..1), used only to spot a clearly different business.
+ * @param {string} a
+ * @param {string} b
+ * @returns {number}
+ */
+function nameOverlap(a, b) {
   const ta = new Set(normaliseName(a).split(' ').filter(Boolean));
   const tb = new Set(normaliseName(b).split(' ').filter(Boolean));
   if (ta.size === 0 || tb.size === 0) return 0;
@@ -57,15 +42,28 @@ function nameOverlap(a: string, b: string): number {
   return shared / Math.max(ta.size, tb.size);
 }
 
-/** Fields that are usable for comparison: present and read with enough confidence. */
-function usableValue(e: Extraction, field: string, threshold: number): string | null {
+/**
+ * Fields that are usable for comparison: present and read with enough confidence.
+ * @param {Extraction} e
+ * @param {string} field
+ * @param {number} threshold
+ * @returns {string | null}
+ */
+function usableValue(e, field, threshold) {
   const f = e.fields[field];
   return f && f.value && f.confidence >= threshold ? f.value : null;
 }
 
-function documentQualityChecks(docType: DocType, e: Extraction, threshold: number): Check[] {
+/**
+ * @param {DocType} docType
+ * @param {Extraction} e
+ * @param {number} threshold
+ * @returns {Check[]}
+ */
+function documentQualityChecks(docType, e, threshold) {
   const label = DOC_LABEL[docType];
-  const checks: Check[] = [];
+  /** @type {Check[]} */
+  const checks = [];
 
   checks.push(
     e.docTypeDetected === docType
@@ -108,9 +106,17 @@ function documentQualityChecks(docType: DocType, e: Extraction, threshold: numbe
   return checks;
 }
 
-function certificateChecks(form: MerchantForm, e: Extraction, threshold: number): DocumentChecks {
-  const checks: Check[] = [];
-  const nameQuestions: NameQuestion[] = [];
+/**
+ * @param {MerchantForm} form
+ * @param {Extraction} e
+ * @param {number} threshold
+ * @returns {DocumentChecks}
+ */
+function certificateChecks(form, e, threshold) {
+  /** @type {Check[]} */
+  const checks = [];
+  /** @type {NameQuestion[]} */
+  const nameQuestions = [];
   const docGstin = usableValue(e, 'gstin', threshold);
   const docName = usableValue(e, 'legal_name', threshold);
   const gstinDiffers = docGstin !== null && cleanId(docGstin) !== form.gstin;
@@ -168,9 +174,17 @@ function certificateChecks(form: MerchantForm, e: Extraction, threshold: number)
   return { checks, nameQuestions };
 }
 
-function bankProofChecks(form: MerchantForm, e: Extraction, threshold: number): DocumentChecks {
-  const checks: Check[] = [];
-  const nameQuestions: NameQuestion[] = [];
+/**
+ * @param {MerchantForm} form
+ * @param {Extraction} e
+ * @param {number} threshold
+ * @returns {DocumentChecks}
+ */
+function bankProofChecks(form, e, threshold) {
+  /** @type {Check[]} */
+  const checks = [];
+  /** @type {NameQuestion[]} */
+  const nameQuestions = [];
   const account = usableValue(e, 'account_number', threshold);
   const ifsc = usableValue(e, 'ifsc', threshold);
   const holder = usableValue(e, 'account_holder', threshold);
@@ -204,14 +218,18 @@ function bankProofChecks(form: MerchantForm, e: Extraction, threshold: number): 
   return { checks, nameQuestions };
 }
 
-/** Stage 5 (form vs documents). Returns settled checks plus the name questions only the AI can answer. */
-export function runDocumentChecks(
-  form: MerchantForm,
-  extractions: Partial<Record<DocType, Extraction>>,
-  threshold = 0.7,
-): DocumentChecks {
-  const out: DocumentChecks = { checks: [], nameQuestions: [] };
-  const add = (r: DocumentChecks) => {
+/**
+ * Stage 5 (form vs documents). Returns settled checks plus the name questions only the AI can answer.
+ * @param {MerchantForm} form
+ * @param {Partial<Record<DocType, Extraction>>} extractions
+ * @param {number} [threshold]
+ * @returns {DocumentChecks}
+ */
+export function runDocumentChecks(form, extractions, threshold = 0.7) {
+  /** @type {DocumentChecks} */
+  const out = { checks: [], nameQuestions: [] };
+  /** @param {DocumentChecks} r */
+  const add = (r) => {
     out.checks.push(...r.checks);
     out.nameQuestions.push(...r.nameQuestions);
   };
@@ -228,8 +246,12 @@ export function runDocumentChecks(
   return out;
 }
 
-/** Form-level: the payout account holder must be the business (legal or trade name). */
-export function bankHolderCheck(form: MerchantForm): { check?: Check; question?: NameQuestion } {
+/**
+ * Form-level: the payout account holder must be the business (legal or trade name).
+ * @param {MerchantForm} form
+ * @returns {{ check?: Check, question?: NameQuestion }}
+ */
+export function bankHolderCheck(form) {
   const id = 'x.bank_holder_name';
   const label = 'Bank account holder is the business';
   if (namesMatch(form.bankAccountHolder, [form.legalName, form.tradeName], form.entityType)) {
@@ -245,13 +267,17 @@ export function bankHolderCheck(form: MerchantForm): { check?: Check; question?:
       nameB: form.bankAccountHolder,
       fraudOnMismatch: true,
       evidence: { holderOnForm: form.bankAccountHolder, legalName: form.legalName, tradeName: form.tradeName ?? null },
-      alsoTry: distinctTrade ? [form.tradeName!] : [],
+      alsoTry: distinctTrade && form.tradeName ? [form.tradeName] : [],
     },
   };
 }
 
-/** Used when the AI service is down, times out or is switched off (spec §10.4). */
-export function aiUnavailableCheck(stage: 'document_reading' | 'name_judgment'): Check {
+/**
+ * Used when the AI service is down, times out or is switched off (spec §10.4).
+ * @param {'document_reading' | 'name_judgment'} stage
+ * @returns {Check}
+ */
+export function aiUnavailableCheck(stage) {
   return warn(
     `ai.availability.${stage}`,
     stage === 'document_reading' ? 'Automatic document reading' : 'Automatic name comparison',

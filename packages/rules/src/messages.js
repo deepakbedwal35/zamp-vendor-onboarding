@@ -1,22 +1,22 @@
-import type { ActionItem } from './decision';
-import type { Status } from './types';
-
-export interface DraftMessage {
-  subject: string;
-  body: string;
-  coveredActionIds: string[];
-}
-
-export interface Verification {
-  ok: boolean;
-  problems: string[];
-}
+/**
+ * @typedef {import('./types.js').ActionItem} ActionItem
+ * @typedef {import('./types.js').DraftMessage} DraftMessage
+ * @typedef {import('./types.js').Status} Status
+ * @typedef {import('./types.js').Verification} Verification
+ */
 
 const PROMISE_WORDS = /\b(approved|approval (is )?(granted|confirmed)|guarantee[sd]?|activated)\b/i;
 
-/** Code check on an AI-drafted message (spec §12). The AI never gets the last word. */
-export function verifyMessage(draft: DraftMessage, actionItems: ActionItem[], status: Status): Verification {
-  const problems: string[] = [];
+/**
+ * Code check on an AI-drafted message (spec §12). The AI never gets the last word.
+ * @param {DraftMessage} draft
+ * @param {ActionItem[]} actionItems
+ * @param {Status} status
+ * @returns {Verification}
+ */
+export function verifyMessage(draft, actionItems, status) {
+  /** @type {string[]} */
+  const problems = [];
   const expected = new Set(actionItems.map((a) => a.id));
   const covered = new Set(draft.coveredActionIds);
   const missing = [...expected].filter((id) => !covered.has(id));
@@ -32,8 +32,14 @@ export function verifyMessage(draft: DraftMessage, actionItems: ActionItem[], st
   return { ok: problems.length === 0, problems };
 }
 
-/** Deterministic fallback message, used when the AI is unavailable or its draft fails verification. */
-export function templateMessage(firstName: string, status: Status, actionItems: ActionItem[]): { subject: string; body: string } {
+/**
+ * Deterministic fallback message, used when the AI is unavailable or its draft fails verification.
+ * @param {string} firstName
+ * @param {Status} status
+ * @param {ActionItem[]} actionItems
+ * @returns {{ subject: string, body: string }}
+ */
+export function templateMessage(firstName, status, actionItems) {
   const name = firstName.trim() || 'there';
   const list = actionItems.map((a, i) => `${i + 1}. ${a.text}`).join('\n');
   if (status === 'REJECTED') {

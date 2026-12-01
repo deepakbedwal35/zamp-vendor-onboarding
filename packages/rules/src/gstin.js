@@ -6,8 +6,10 @@ const CHARSET = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
  * each product contributes floor(p/36) + p mod 36, and the check digit is
  * CHARSET[(36 - sum mod 36) mod 36].
  * [Assumption] algorithm as publicly documented; see docs/01-problem-framing.md (SR2).
+ * @param {string} first14
+ * @returns {string}
  */
-export function gstinCheckDigit(first14: string): string {
+export function gstinCheckDigit(first14) {
   if (first14.length !== 14) throw new Error('gstinCheckDigit expects 14 characters');
   let sum = 0;
   for (let i = 0; i < 14; i++) {
@@ -19,7 +21,11 @@ export function gstinCheckDigit(first14: string): string {
   return CHARSET.charAt((36 - (sum % 36)) % 36);
 }
 
-export function hasValidGstinChecksum(gstin: string): boolean {
+/**
+ * @param {string} gstin
+ * @returns {boolean}
+ */
+export function hasValidGstinChecksum(gstin) {
   if (gstin.length !== 15) return false;
   try {
     return gstinCheckDigit(gstin.slice(0, 14)) === gstin.charAt(14);
@@ -31,8 +37,9 @@ export function hasValidGstinChecksum(gstin: string): boolean {
 /**
  * State / UT name → GSTIN state code(s). Legacy codes kept where states were split or merged.
  * [Assumption] table to be confirmed against the official GST source (SR2).
+ * @type {Record<string, string[]>}
  */
-export const STATE_CODES: Record<string, string[]> = {
+export const STATE_CODES = {
   'Jammu and Kashmir': ['01'],
   'Himachal Pradesh': ['02'],
   Punjab: ['03'],
@@ -73,10 +80,18 @@ export const STATE_CODES: Record<string, string[]> = {
 
 export const STATE_NAMES = Object.keys(STATE_CODES);
 
-export function isKnownStateCode(code: string): boolean {
+/**
+ * @param {string} code
+ * @returns {boolean}
+ */
+export function isKnownStateCode(code) {
   return Object.values(STATE_CODES).some((codes) => codes.includes(code));
 }
 
-export function stateNameForCode(code: string): string | undefined {
+/**
+ * @param {string} code
+ * @returns {string | undefined}
+ */
+export function stateNameForCode(code) {
   return Object.entries(STATE_CODES).find(([, codes]) => codes.includes(code))?.[0];
 }

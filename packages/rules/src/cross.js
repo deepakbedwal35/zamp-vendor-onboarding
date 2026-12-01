@@ -1,10 +1,19 @@
-import { fail, pass } from './check';
-import { STATE_CODES, stateNameForCode } from './gstin';
-import { maskPan } from './mask';
-import type { Check, EntityType } from './types';
+import { fail, pass } from './check.js';
+import { STATE_CODES, stateNameForCode } from './gstin.js';
+import { maskPan } from './mask.js';
 
-/** Characters 3–12 of a GSTIN are the holder's PAN. Assumes both formats passed. */
-export function checkGstinPanMatch(gstin: string, pan: string): Check {
+/**
+ * @typedef {import('./types.js').Check} Check
+ * @typedef {import('./types.js').EntityType} EntityType
+ */
+
+/**
+ * Characters 3–12 of a GSTIN are the holder's PAN. Assumes both formats passed.
+ * @param {string} gstin
+ * @param {string} pan
+ * @returns {Check}
+ */
+export function checkGstinPanMatch(gstin, pan) {
   const id = 'x.gstin_pan';
   const label = 'PAN inside GSTIN matches PAN';
   const embedded = gstin.slice(2, 12);
@@ -15,8 +24,13 @@ export function checkGstinPanMatch(gstin: string, pan: string): Check {
         { evidence: { pan: maskPan(pan), panInGstin: maskPan(embedded) } });
 }
 
-/** The GSTIN state code must belong to the state in the address. Assumes the GSTIN format passed. */
-export function checkGstinStateMatchesAddress(gstin: string, state: string): Check {
+/**
+ * The GSTIN state code must belong to the state in the address. Assumes the GSTIN format passed.
+ * @param {string} gstin
+ * @param {string} state
+ * @returns {Check}
+ */
+export function checkGstinStateMatchesAddress(gstin, state) {
   const id = 'x.gstin_state_address';
   const label = 'GSTIN state matches address';
   const code = gstin.slice(0, 2);
@@ -30,14 +44,20 @@ export function checkGstinStateMatchesAddress(gstin: string, state: string): Che
     { evidence: { gstinStateCode: code, gstinState, addressState: state } });
 }
 
-const PAN_HOLDER_TYPE: Record<EntityType, { char: string; label: string }> = {
+/** @type {Record<EntityType, { char: string, label: string }>} */
+const PAN_HOLDER_TYPE = {
   sole_proprietor: { char: 'P', label: 'an individual' },
   partnership: { char: 'F', label: 'a firm' },
   company: { char: 'C', label: 'a company' },
 };
 
-/** The 4th character of a PAN shows the holder type. [Assumption] SR3. Assumes the PAN format passed. */
-export function checkPanEntityType(pan: string, entityType: EntityType): Check {
+/**
+ * The 4th character of a PAN shows the holder type. [Assumption] SR3. Assumes the PAN format passed.
+ * @param {string} pan
+ * @param {EntityType} entityType
+ * @returns {Check}
+ */
+export function checkPanEntityType(pan, entityType) {
   const id = 'x.pan_entity_type';
   const label = 'PAN type matches business type';
   const expected = PAN_HOLDER_TYPE[entityType];

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { decide } from './decision';
-import { check } from './fixtures';
+import { decide } from './decision.js';
+import { check } from './fixtures.js';
 
 describe('decide: status, risk and the confirmation gate', () => {
   it('all deterministic passes → APPROVED, LOW, straight-through (no confirmation)', () => {
