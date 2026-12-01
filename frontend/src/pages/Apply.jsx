@@ -1,18 +1,19 @@
+// Merchant application & resubmission form page (used by App.jsx).
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
-import { api, ApiError, buildApplicationData, fetchFile, fieldErrors } from '../api.js';
-import { DOC_LABEL } from '../lib.js';
-import { Button, ErrorNotice, Field, inputClass, Loading, Notice, PageTitle, Panel } from '../ui.jsx';
+import { Button, ErrorNotice, Field, inputClass, Loading, Notice, PageTitle, Panel } from '../components/ui/ui.jsx';
+import { fetchMerchantRun, submitApplication } from '../services/applications.js';
+import { ApiError, fieldErrors } from '../services/client.js';
+import { fetchSamples, loadSampleFiles } from '../services/samples.js';
+import { DOC_LABEL } from '../utils/lib.js';
 
 /**
  * @typedef {import('react').FormEvent} FormEvent
- * @typedef {import('../types.js').DocType} DocType
- * @typedef {import('../types.js').MerchantForm} MerchantForm
- * @typedef {import('../types.js').MerchantRun} MerchantRun
- * @typedef {import('../types.js').Sample} Sample
- * @typedef {import('../types.js').SampleDoc} SampleDoc
- * @typedef {import('../types.js').SampleSummary} SampleSummary
+ * @typedef {import('../utils/types.js').DocType} DocType
+ * @typedef {import('../utils/types.js').MerchantForm} MerchantForm
+ * @typedef {import('../utils/types.js').MerchantRun} MerchantRun
+ * @typedef {import('../utils/types.js').SampleSummary} SampleSummary
  * @typedef {Exclude<keyof MerchantForm, 'entityType'>} TextKey
  */
 
@@ -79,7 +80,7 @@ export default function ApplyPage() {
   const fromRun = params.get('from');
   const previous = useQuery({
     queryKey: ['run', fromRun],
-    queryFn: () => /** @type {Promise<MerchantRun>} */ (api(`/api/runs/${fromRun}`)),
+    queryFn: () => fetchMerchantRun(/** @type {string} */ (fromRun)),
     enabled: !!fromRun,
   });
   if (fromRun && previous.isPending) return <Loading what="Loading your last application" />;
@@ -101,18 +102,12 @@ function ApplyForm({ initial, previous }) {
 
   const samples = useQuery({
     queryKey: ['samples'],
-    queryFn: () => /** @type {Promise<{ scenarios: SampleSummary[] }>} */ (api('/api/samples')).then((r) => r.scenarios),
+    queryFn: fetchSamples,
   });
 
   const loadSample = useMutation({
     /** @param {{ key: string, followup: boolean }} args */
-    mutationFn: async ({ key, followup }) => {
-      const sample = /** @type {Sample} */ (await api(`/api/samples/${encodeURIComponent(key)}`));
-      /** @type {SampleDoc[]} */
-      const docs = followup ? sample.followupDocuments : sample.documents;
-      const loaded = await Promise.all(docs.map(async (d) => /** @type {const} */ ([d.docType, await fetchFile(d.url, d.docType)])));
-      return { sample, followup, loaded: /** @type {Partial<Record<DocType, File>>} */ (Object.fromEntries(loaded)) };
-    },
+    mutationFn: ({ key, followup }) => loadSampleFiles(key, followup),
     onSuccess: ({ sample, followup, loaded }) => {
       if (!followup) setForm({ ...EMPTY, ...sample.form });
       setFiles((f) => ({ ...f, ...loaded }));
@@ -121,7 +116,7 @@ function ApplyForm({ initial, previous }) {
   });
 
   const submit = useMutation({
-    mutationFn: () => /** @type {Promise<{ runId: string }>} */ (api('/api/applications', { method: 'POST', body: buildApplicationData(form, files) })),
+    mutationFn: () => submitApplication(form, files),
     onSuccess: ({ runId }) => {
       qc.invalidateQueries({ queryKey: ['applications'] });
       navigate(`/applications/${runId}`);

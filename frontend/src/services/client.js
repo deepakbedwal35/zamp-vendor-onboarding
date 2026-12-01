@@ -1,8 +1,6 @@
-// The one fetch wrapper. The session is an httpOnly cookie, so nothing is stored in the browser.
-
+// HTTP fetch wrapper, ApiError, and form-error parser (used by resource services in services/).
 /**
- * @typedef {import('./types.js').DocType} DocType
- * @typedef {import('./types.js').MerchantForm} MerchantForm
+ * @typedef {import('../utils/types.js').DocType} DocType
  */
 
 export class ApiError extends Error {
@@ -50,22 +48,6 @@ export function fieldErrors(err) {
     }
   }
   return out;
-}
-
-/**
- * The multipart body for POST /api/applications: `form` as JSON plus any chosen files.
- * @param {MerchantForm} form
- * @param {Partial<Record<DocType, File>>} files
- * @returns {FormData}
- */
-export function buildApplicationData(form, files) {
-  const data = new FormData();
-  const { tradeName, ...rest } = form;
-  data.append('form', JSON.stringify(tradeName?.trim() ? { ...rest, tradeName } : rest));
-  for (const [docType, file] of Object.entries(files)) {
-    if (file) data.append(docType, file);
-  }
-  return data;
 }
 
 const PUBLIC_PATHS = ['/login', '/signup'];

@@ -1,13 +1,13 @@
+// Merchant applications list and live run status pages (used by App.jsx).
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router';
-import { api } from '../api.js';
-import { canResubmit, currentStage, DOC_LABEL, formatTime, merchantPollMs, resultBadge, STAGES, stateBadge } from '../lib.js';
-import { Badge, ErrorNotice, Loading, PageTitle, Panel, ToneIcon } from '../ui.jsx';
+import { Badge, ErrorNotice, Loading, PageTitle, Panel, ToneIcon } from '../components/ui/ui.jsx';
+import { fetchApplications, fetchMerchantRun } from '../services/applications.js';
+import { canResubmit, currentStage, DOC_LABEL, formatTime, merchantPollMs, resultBadge, STAGES, stateBadge } from '../utils/lib.js';
 
 /**
- * @typedef {import('../types.js').MerchantRun} MerchantRun
- * @typedef {import('../types.js').MerchantRunSummary} MerchantRunSummary
- * @typedef {import('../types.js').MerchantState} MerchantState
+ * @typedef {import('../utils/types.js').MerchantRun} MerchantRun
+ * @typedef {import('../utils/types.js').MerchantState} MerchantState
  */
 
 const TONE_TEXT = Object.freeze({ good: 'text-good', warn: 'text-warn', bad: 'text-bad', busy: 'text-busy', neutral: 'text-ink-2' });
@@ -67,7 +67,7 @@ function MerchantStages({ run: r }) {
 export function ApplicationsPage() {
   const runs = useQuery({
     queryKey: ['applications'],
-    queryFn: () => /** @type {Promise<{ runs: MerchantRunSummary[] }>} */ (api('/api/applications')).then((r) => r.runs),
+    queryFn: fetchApplications,
     refetchInterval: (q) => (q.state.data?.some((r) => r.state === 'checking') ? 1000 : false),
   });
   if (runs.isPending) return <Loading />;
@@ -116,10 +116,10 @@ const CARD = {
 };
 
 export function ApplicationPage() {
-  const { runId } = useParams();
+  const { runId = '' } = useParams();
   const run = useQuery({
     queryKey: ['run', runId],
-    queryFn: () => /** @type {Promise<MerchantRun>} */ (api(`/api/runs/${runId}`)),
+    queryFn: () => fetchMerchantRun(runId),
     refetchInterval: (q) => merchantPollMs(q.state.data?.state),
   });
   if (run.isPending) return <Loading />;

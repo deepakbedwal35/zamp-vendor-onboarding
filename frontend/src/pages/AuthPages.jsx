@@ -1,12 +1,12 @@
+// Login and merchant signup pages (used by App.jsx).
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { api } from '../api.js';
-import { Button, ErrorNotice, Field, inputClass } from '../ui.jsx';
+import { Button, ErrorNotice, Field, inputClass } from '../components/ui/ui.jsx';
+import { authenticate } from '../services/auth.js';
 
 /**
  * @typedef {import('react').FormEvent} FormEvent
- * @typedef {import('../types.js').User} User
  */
 
 /** @param {{ mode: 'login' | 'signup' }} props */
@@ -18,7 +18,7 @@ function AuthForm({ mode }) {
   const isLogin = mode === 'login';
 
   const submit = useMutation({
-    mutationFn: () => /** @type {Promise<{ user: User }>} */ (api(`/api/auth/${mode}`, { method: 'POST', json: { email, password } })),
+    mutationFn: () => authenticate(mode, email, password),
     onSuccess: ({ user }) => {
       qc.clear();
       qc.setQueryData(['me'], user);

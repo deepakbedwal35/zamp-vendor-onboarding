@@ -1,20 +1,17 @@
+// Admin settings page: toggles the AI off switch via services/admin.js (used by App.jsx).
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { api } from '../api.js';
-import { Button, ErrorNotice, Loading, Notice, PageTitle, Panel } from '../ui.jsx';
-
-/**
- * @typedef {{ aiEnabled: boolean }} Settings
- */
+import { Button, ErrorNotice, Loading, Notice, PageTitle, Panel } from '../components/ui/ui.jsx';
+import { fetchSettings, updateSettings } from '../services/admin.js';
 
 export default function AdminPage() {
   const qc = useQueryClient();
   const settings = useQuery({
     queryKey: ['settings'],
-    queryFn: () => /** @type {Promise<Settings>} */ (api('/api/admin/settings')),
+    queryFn: fetchSettings,
   });
   const save = useMutation({
     /** @param {boolean} aiEnabled */
-    mutationFn: (aiEnabled) => /** @type {Promise<Settings>} */ (api('/api/admin/settings', { method: 'PUT', json: { aiEnabled } })),
+    mutationFn: (aiEnabled) => updateSettings(aiEnabled),
     onSuccess: (data) => qc.setQueryData(['settings'], data),
   });
 

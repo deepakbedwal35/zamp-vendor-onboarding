@@ -1,20 +1,19 @@
+// Reviewer queue, stats, and merchant history pages (used by App.jsx).
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams, useSearchParams } from 'react-router';
-import { api } from '../api.js';
-import { formatTime, percent, statusBadge } from '../lib.js';
-import { Badge, ErrorNotice, inputClass, Loading, PageTitle, Panel, Tag } from '../ui.jsx';
+import { Badge, ErrorNotice, inputClass, Loading, PageTitle, Panel, Tag } from '../components/ui/ui.jsx';
+import { fetchMerchantHistory, fetchReviewRuns, fetchReviewStats } from '../services/review.js';
+import { formatTime, percent, statusBadge } from '../utils/lib.js';
 
 /**
- * @typedef {import('../types.js').QueueRun} QueueRun
- * @typedef {import('../types.js').Risk} Risk
- * @typedef {import('../types.js').RunStatus} RunStatus
- * @typedef {import('../types.js').Stats} Stats
+ * @typedef {import('../utils/types.js').QueueRun} QueueRun
+ * @typedef {import('../utils/types.js').Risk} Risk
  */
 
 function StatsRow() {
   const stats = useQuery({
     queryKey: ['stats'],
-    queryFn: () => /** @type {Promise<Stats>} */ (api('/api/review/stats')),
+    queryFn: fetchReviewStats,
     refetchInterval: 5000,
   });
   if (stats.isError) return <ErrorNotice error={stats.error} />;
@@ -79,7 +78,7 @@ export function ReviewQueuePage() {
 
   const runs = useQuery({
     queryKey: ['queue', qs],
-    queryFn: () => /** @type {Promise<{ runs: QueueRun[] }>} */ (api(`/api/review/runs${qs ? `?${qs}` : ''}`)).then((r) => r.runs),
+    queryFn: () => fetchReviewRuns(qs),
     refetchInterval: 5000,
   });
 
@@ -203,13 +202,10 @@ export function ReviewQueuePage() {
 }
 
 export function MerchantHistoryPage() {
-  const { id } = useParams();
+  const { id = '' } = useParams();
   const data = useQuery({
     queryKey: ['merchant', id],
-    queryFn: () =>
-      /** @type {Promise<{ merchant: { legalName: string, tradeName: string | null, state: string }, runs: Array<{ id: string, runNumber: number, status: RunStatus, risk: Risk | null, startedAt: string }> }>} */ (
-        api(`/api/review/merchants/${id}`)
-      ),
+    queryFn: () => fetchMerchantHistory(id),
   });
   if (data.isPending) return <Loading />;
   if (data.isError) return <ErrorNotice error={data.error} />;

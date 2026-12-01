@@ -1,38 +1,26 @@
+// Reviewer run detail page: 8-stage timeline, AI judgments, document fields, confirm/override, and message editor (used by App.jsx).
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link, useParams } from 'react-router';
-import { api, ApiError } from '../api.js';
-import { canConfirm, canOverride, checkCounts, currentStage, DOC_LABEL, duration, formatTime, resultBadge, STAGES, statusBadge } from '../lib.js';
-import { Badge, Button, ErrorNotice, Field, inputClass, Loading, Notice, Panel, Tag, ToneIcon } from '../ui.jsx';
+import { Badge, Button, ErrorNotice, Field, inputClass, Loading, Notice, Panel, Tag, ToneIcon } from '../components/ui/ui.jsx';
+import { useNow } from '../hooks/useNow.js';
+import { ApiError } from '../services/client.js';
+import { confirmRun, fetchReviewRun, overrideRun, saveMessageDraft, sendMessageDraft } from '../services/review.js';
+import { canConfirm, canOverride, checkCounts, currentStage, DOC_LABEL, duration, formatTime, resultBadge, STAGES, statusBadge } from '../utils/lib.js';
 import { RiskText } from './Review.jsx';
 
 /**
  * @typedef {import('react').FormEvent} FormEvent
- * @typedef {import('../types.js').Check} Check
- * @typedef {import('../types.js').ReviewDocument} ReviewDocument
- * @typedef {import('../types.js').ReviewMessage} ReviewMessage
- * @typedef {import('../types.js').ReviewRun} ReviewRun
- * @typedef {import('../types.js').Status} Status
- * @typedef {import('../types.js').Step} Step
+ * @typedef {import('../utils/types.js').Check} Check
+ * @typedef {import('../utils/types.js').ReviewDocument} ReviewDocument
+ * @typedef {import('../utils/types.js').ReviewMessage} ReviewMessage
+ * @typedef {import('../utils/types.js').ReviewRun} ReviewRun
+ * @typedef {import('../utils/types.js').Status} Status
+ * @typedef {import('../utils/types.js').Step} Step
  */
 
 const CONFIDENCE_FLOOR = 0.7; // spec §11: extracted fields below this need a clearer copy
 const NAME_MATCH_THRESHOLD = 0.8; // spec §11: a name match needs this confidence
-
-/**
- * The current time, ticking every second while `live`, so running stages count up.
- * @param {boolean} live
- * @returns {number}
- */
-function useNow(live) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (!live) return;
-    const t = setInterval(() => setNow(Date.now()), 250);
-    return () => clearInterval(t);
-  }, [live]);
-  return now;
-}
 
 export default function ReviewRunPage() {
   const { id = '' } = useParams();
@@ -40,7 +28,7 @@ export default function ReviewRunPage() {
   const key = ['review-run', id];
   const run = useQuery({
     queryKey: key,
-    queryFn: () => /** @type {Promise<ReviewRun>} */ (api(`/api/runs/${id}`)),
+    queryFn: () => fetchReviewRun(id),
     refetchInterval: (q) => (q.state.data?.status === 'running' ? 1000 : false),
   });
   /** @param {ReviewRun} data */
@@ -420,11 +408,11 @@ function Decision({ run: r, onUpdated }) {
   const [status, setStatus] = useState(/** @type {Status} */ ('APPROVED'));
   const [reason, setReason] = useState('');
   const confirm = useMutation({
-    mutationFn: () => /** @type {Promise<ReviewRun>} */ (api(`/api/runs/${r.id}/confirm`, { method: 'POST' })),
+    mutationFn: () => confirmRun(r.id),
     onSuccess: onUpdated,
   });
   const override = useMutation({
-    mutationFn: () => /** @type {Promise<ReviewRun>} */ (api(`/api/runs/${r.id}/override`, { method: 'POST', json: { status, reason } })),
+    mutationFn: () => overrideRun(r.id, status, reason),
     onSuccess: (d) => {
       setReason('');
       onUpdated(d);
@@ -496,13 +484,13 @@ function MessageEditor({ message: m, onUpdated }) {
   const [body, setBody] = useState(m.body);
   const dirty = subject !== m.subject || body !== m.body;
   const save = useMutation({
-    mutationFn: () => /** @type {Promise<ReviewRun>} */ (api(`/api/messages/${m.id}`, { method: 'PUT', json: { subject, body } })),
+    mutationFn: () => saveMessageDraft(m.id, subject, body),
     onSuccess: onUpdated,
   });
   const send = useMutation({
     mutationFn: async () => {
-      if (dirty) await api(`/api/messages/${m.id}`, { method: 'PUT', json: { subject, body } });
-      return /** @type {Promise<ReviewRun>} */ (api(`/api/messages/${m.id}/send`, { method: 'POST' }));
+      if (dirty) await saveMessageDraft(m.id, subject, body);
+      return sendMessageDraft(m.id);
     },
     onSuccess: onUpdated,
   });

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ApiError, buildApplicationData, fieldErrors, toApiError } from './api.js';
+import { buildApplicationData } from '../services/applications.js';
+import { ApiError, fieldErrors, toApiError } from '../services/client.js';
 import { canConfirm, canResubmit, checkCounts, currentStage, duration, merchantPollMs, stateBadge, statusBadge } from './lib.js';
 
 /**

@@ -1,5 +1,6 @@
+// Top-level client router mapping URL paths to role guards and pages (used by main.jsx).
 import { Navigate, Route, Routes } from 'react-router';
-import { RequireRole, RoleHome } from './auth.jsx';
+import { RequireRole, RoleHome } from './context/auth.jsx';
 import Admin from './pages/Admin.jsx';
 import Apply from './pages/Apply.jsx';
 import { LoginPage, SignupPage } from './pages/AuthPages.jsx';

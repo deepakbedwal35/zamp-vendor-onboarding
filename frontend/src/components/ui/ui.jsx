@@ -1,11 +1,11 @@
-// Small shared pieces, Tailwind only. Results always show colour, an icon and words together.
-import { ApiError } from './api.js';
+// Small shared UI primitives, Tailwind only. Results always show colour, an icon and words together (used by pages and context/auth.jsx).
+import { ApiError } from '../../services/client.js';
 
 /**
  * @typedef {import('react').ButtonHTMLAttributes<HTMLButtonElement>} ButtonHTMLAttributes
  * @typedef {import('react').ReactNode} ReactNode
- * @typedef {import('./lib.js').BadgeInfo} BadgeInfo
- * @typedef {import('./lib.js').Tone} Tone
+ * @typedef {import('../../utils/lib.js').BadgeInfo} BadgeInfo
+ * @typedef {import('../../utils/lib.js').Tone} Tone
  */
 
 /** @type {Record<Tone, string>} */
