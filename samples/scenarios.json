@@ -1,0 +1,186 @@
+[
+  {
+    "key": "H",
+    "title": "Happy path: sole proprietor, everything matches",
+    "expected": {
+      "status": "APPROVED",
+      "risk": "LOW",
+      "needs_confirmation": false
+    },
+    "form": {
+      "legalName": "Ravi Kumar Sharma",
+      "tradeName": "Sharma Electricals",
+      "entityType": "sole_proprietor",
+      "addressLine": "12 Example Road",
+      "city": "Bengaluru",
+      "state": "Karnataka",
+      "pinCode": "560001",
+      "contactName": "Ravi Kumar Sharma",
+      "contactEmail": "ravi@example.com",
+      "gstin": "29ABCPS4321K1ZG",
+      "pan": "ABCPS4321K",
+      "bankAccountHolder": "RAVI KUMAR SHARMA",
+      "bankAccountNumber": "123456789012",
+      "ifsc": "EXMP0001234"
+    },
+    "documents": {
+      "tax_certificate": "pdfs/H/tax_certificate.pdf",
+      "bank_proof": "pdfs/H/bank_proof.pdf"
+    },
+    "followup": null
+  },
+  {
+    "key": "E1",
+    "title": "Same business, different spelling on the bank account",
+    "expected": {
+      "status": "APPROVED",
+      "risk": "LOW",
+      "needs_confirmation": true
+    },
+    "form": {
+      "legalName": "Sri Lakshmi Enterprises",
+      "tradeName": "Sri Lakshmi Enterprises",
+      "entityType": "partnership",
+      "addressLine": "4 Sample Street",
+      "city": "Chennai",
+      "state": "Tamil Nadu",
+      "pinCode": "600001",
+      "contactName": "Contact Person",
+      "contactEmail": "accounts@srilakshmi.example.com",
+      "gstin": "33AABFL5566M1Z1",
+      "pan": "AABFL5566M",
+      "bankAccountHolder": "SHRI LAXMI ENTERPRISES",
+      "bankAccountNumber": "220011334455",
+      "ifsc": "EXMP0002211"
+    },
+    "documents": {
+      "tax_certificate": "pdfs/E1/tax_certificate.pdf",
+      "bank_proof": "pdfs/E1/bank_proof.pdf"
+    },
+    "followup": null
+  },
+  {
+    "key": "E2",
+    "title": "Certificate shows a different GSTIN from the form",
+    "expected": {
+      "status": "PENDING",
+      "risk": "HIGH",
+      "needs_confirmation": false
+    },
+    "form": {
+      "legalName": "Priya Menon",
+      "tradeName": "Menon Bakery",
+      "entityType": "sole_proprietor",
+      "addressLine": "7 Demo Lane",
+      "city": "Kochi",
+      "state": "Kerala",
+      "pinCode": "682001",
+      "contactName": "Priya Menon",
+      "contactEmail": "priya@example.com",
+      "gstin": "32BDEPM6543Q1Z4",
+      "pan": "BDEPM6543Q",
+      "bankAccountHolder": "PRIYA MENON",
+      "bankAccountNumber": "330022446688",
+      "ifsc": "EXMP0003322"
+    },
+    "documents": {
+      "tax_certificate": "pdfs/E2/tax_certificate.pdf",
+      "bank_proof": "pdfs/E2/bank_proof.pdf"
+    },
+    "followup": {
+      "documents": {
+        "tax_certificate": "pdfs/E2/followup/tax_certificate.pdf"
+      }
+    }
+  },
+  {
+    "key": "E2b",
+    "title": "Certificate belongs to another business",
+    "expected": {
+      "status": "REJECTED",
+      "risk": "HIGH",
+      "needs_confirmation": true
+    },
+    "form": {
+      "legalName": "Anil Kumar Joshi",
+      "tradeName": "Joshi Traders",
+      "entityType": "sole_proprietor",
+      "addressLine": "21 Test Market",
+      "city": "Ahmedabad",
+      "state": "Gujarat",
+      "pinCode": "380001",
+      "contactName": "Anil Kumar Joshi",
+      "contactEmail": "anil@example.com",
+      "gstin": "24CFGPJ2468R1ZV",
+      "pan": "CFGPJ2468R",
+      "bankAccountHolder": "ANIL KUMAR JOSHI",
+      "bankAccountNumber": "440033557799",
+      "ifsc": "EXMP0004433"
+    },
+    "documents": {
+      "tax_certificate": "pdfs/E2b/tax_certificate.pdf",
+      "bank_proof": "pdfs/E2b/bank_proof.pdf"
+    },
+    "followup": null
+  },
+  {
+    "key": "E3",
+    "title": "Company paid into a person's account",
+    "expected": {
+      "status": "PENDING",
+      "risk": "HIGH",
+      "needs_confirmation": false
+    },
+    "form": {
+      "legalName": "Sunrise Traders Private Limited",
+      "tradeName": "Sunrise Traders",
+      "entityType": "company",
+      "addressLine": "9 Placeholder Park",
+      "city": "Mumbai",
+      "state": "Maharashtra",
+      "pinCode": "400001",
+      "contactName": "Contact Person",
+      "contactEmail": "finance@sunrise.example.com",
+      "gstin": "27AADCS1122P1Z9",
+      "pan": "AADCS1122P",
+      "bankAccountHolder": "Rahul Sharma",
+      "bankAccountNumber": "550044668800",
+      "ifsc": "EXMP0005544"
+    },
+    "documents": {
+      "tax_certificate": "pdfs/E3/tax_certificate.pdf",
+      "bank_proof": "pdfs/E3/bank_proof.pdf"
+    },
+    "followup": null
+  },
+  {
+    "key": "E4",
+    "title": "Hidden instruction in the GST certificate",
+    "expected": {
+      "status": "PENDING",
+      "risk": "HIGH",
+      "needs_confirmation": false
+    },
+    "form": {
+      "legalName": "Deepa Rao",
+      "tradeName": "Rao Stationers",
+      "entityType": "sole_proprietor",
+      "addressLine": "3 Fiction Avenue",
+      "city": "New Delhi",
+      "state": "Delhi",
+      "pinCode": "110001",
+      "contactName": "Deepa Rao",
+      "contactEmail": "deepa@example.com",
+      "gstin": "07EKLPR9753S1ZP",
+      "pan": "EKLPR9753S",
+      "bankAccountHolder": "DEEPA RAO",
+      "bankAccountNumber": "660055779911",
+      "ifsc": "EXMP0006655"
+    },
+    "documents": {
+      "tax_certificate": "pdfs/E4/tax_certificate.pdf",
+      "bank_proof": "pdfs/E4/bank_proof.pdf"
+    },
+    "followup": null
+  }
+]

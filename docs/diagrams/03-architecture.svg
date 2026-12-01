@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1720" height="880" viewBox="0 0 1720 880">
+<rect x="0" y="0" width="1720" height="880" fill="#ffffff"/>
+<text x="30" y="40" font-family="Helvetica, Arial, sans-serif" font-size="24" font-weight="bold" fill="#0f172a" text-anchor="start">Architecture</text>
+<text x="30" y="66" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#475569" text-anchor="start">OnboardCheck · the API, workers and AI service keep no state; Postgres holds the data, the files and the job queue</text>
+<rect x="30" y="200" width="220" height="130" rx="10" fill="#f1f5f9" stroke="#334155" stroke-width="2"/>
+<text x="140.0" y="242.9" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#0f172a" text-anchor="middle">Web app</text>
+<text x="140.0" y="260.9" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#0f172a" text-anchor="middle">React + Vite + Tailwind</text>
+<text x="140.0" y="278.9" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#0f172a" text-anchor="middle">merchant · reviewer ·</text>
+<text x="140.0" y="296.9" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#0f172a" text-anchor="middle">admin screens</text>
+<polyline points="250,255 360,255" fill="none" stroke="#334155" stroke-width="2"/>
+<polygon points="360,255 348.0,249.0 348.0,261.0" fill="#334155"/>
+<text x="262" y="243" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#475569" text-anchor="start">HTTPS +</text>
+<text x="262" y="275" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#475569" text-anchor="start">session cookie</text>
+<text x="30" y="380" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="bold" fill="#b91c1c" text-anchor="start">The web app never calls the</text>
+<text x="30" y="398" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="bold" fill="#b91c1c" text-anchor="start">AI service or the database</text>
+<rect x="330" y="100" width="1080" height="590" rx="16" fill="#ffffff" stroke="#64748b" stroke-width="2" stroke-dasharray="8 6"/>
+<text x="350" y="128" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#475569" text-anchor="start">Payvora backend (trust boundary)</text>
+<rect x="360" y="150" width="360" height="165" rx="10" fill="#eff6ff" stroke="#1d4ed8" stroke-width="2"/>
+<text x="540" y="180" font-family="Helvetica, Arial, sans-serif" font-size="16" font-weight="bold" fill="#0f172a" text-anchor="middle">Express API × N</text>
+<text x="378" y="205" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#0f172a" text-anchor="start">• Login + roles (checked on the server)</text>
+<text x="378" y="228" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#0f172a" text-anchor="start">• Saves application + job in one transaction</text>
+<text x="378" y="251" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#0f172a" text-anchor="start">• Answers at once (202); the page polls</text>
+<text x="378" y="274" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#0f172a" text-anchor="start">• Reviewer actions · audit log · zod</text>
+<text x="378" y="297" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#0f172a" text-anchor="start">• No state: add copies behind a balancer</text>
+<rect x="360" y="470" width="360" height="120" rx="10" fill="#f8fafc" stroke="#475569" stroke-width="2"/>
+<text x="540.0" y="507.9" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#0f172a" text-anchor="middle">PostgreSQL 17</text>
+<text x="540.0" y="525.9" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#0f172a" text-anchor="middle">users · runs · steps · audit log</text>
+<text x="540.0" y="543.9" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#0f172a" text-anchor="middle">PDF files, keyed by SHA-256</text>
+<text x="540.0" y="561.9" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#0f172a" text-anchor="middle">jobs: the work queue</text>
+<polyline points="540,315 540,470" fill="none" stroke="#334155" stroke-width="2"/>
+<polygon points="540,470 546.0,458.0 534.0,458.0" fill="#334155"/>
+<text x="550" y="392" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#475569" text-anchor="start">write run + job</text>
+<text x="550" y="408" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#475569" text-anchor="start">(one transaction)</text>
+<rect x="790" y="150" width="320" height="440" rx="10" fill="#eff6ff" stroke="#1d4ed8" stroke-width="2"/>
+<text x="950" y="180" font-family="Helvetica, Arial, sans-serif" font-size="16" font-weight="bold" fill="#0f172a" text-anchor="middle">Queue workers × N</text>
+<text x="806" y="205" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#0f172a" text-anchor="start">• Claim a job: FOR UPDATE SKIP LOCKED</text>
+<text x="806" y="228" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#0f172a" text-anchor="start">• Run the 8-stage pipeline</text>
+<text x="806" y="251" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#0f172a" text-anchor="start">• Save each step before the next</text>
+<text x="806" y="274" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#0f172a" text-anchor="start">• Errors: retry twice, then a person</text>
+<text x="806" y="297" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#0f172a" text-anchor="start">• Dead worker: job is requeued</text>
+<rect x="806" y="330" width="288" height="90" rx="10" fill="#eff6ff" stroke="#1d4ed8" stroke-width="2"/>
+<text x="950.0" y="362.55" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="bold" fill="#0f172a" text-anchor="middle">packages/rules</text>
+<text x="950.0" y="379.55" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#0f172a" text-anchor="middle">pure TypeScript, no I/O, no AI</text>
+<text x="950.0" y="396.55" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#0f172a" text-anchor="middle">81 tests · sets every status</text>
+<text x="950" y="455" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="bold" fill="#15803d" text-anchor="middle">Measured: 30 applications at once</text>
+<text x="950" y="475" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#15803d" text-anchor="middle">accepted in 119 ms, all decided</text>
+<text x="950" y="495" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#15803d" text-anchor="middle">in 1.1 s by 3 workers (12 / 10 / 8)</text>
+<text x="950" y="535" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#475569" text-anchor="middle">Scale: --scale worker=N</text>
+<text x="950" y="555" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#475569" text-anchor="middle">WORKER_CONCURRENCY caps AI calls</text>
+<polyline points="790,560 720,560" fill="none" stroke="#334155" stroke-width="2"/>
+<polygon points="720,560 732.0,566.0 732.0,554.0" fill="#334155"/>
+<text x="755" y="528" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#475569" text-anchor="middle">claim job</text>
+<text x="755" y="544" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#475569" text-anchor="middle">save steps</text>
+<rect x="1160" y="150" width="230" height="440" rx="10" fill="#f5f3ff" stroke="#7c3aed" stroke-width="2"/>
+<text x="1275" y="180" font-family="Helvetica, Arial, sans-serif" font-size="16" font-weight="bold" fill="#0f172a" text-anchor="middle">AI service (FastAPI)</text>
+<text x="1174" y="205" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#0f172a" text-anchor="start">• POST /extract</text>
+<text x="1174" y="229" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#0f172a" text-anchor="start">• POST /judge/name-match</text>
+<text x="1174" y="253" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#0f172a" text-anchor="start">• POST /draft-message</text>
+<text x="1174" y="277" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#0f172a" text-anchor="start">• Hidden-text detector (code)</text>
+<text x="1174" y="301" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#0f172a" text-anchor="start">• Schema checks · 1 retry</text>
+<text x="1174" y="325" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#0f172a" text-anchor="start">• Groq → Gemini fallback</text>
+<text x="1174" y="349" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#0f172a" text-anchor="start">• Mock mode for tests + CI</text>
+<text x="1174" y="373" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#0f172a" text-anchor="start">• Internal token required</text>
+<text x="1174" y="397" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#0f172a" text-anchor="start">• No database access</text>
+<text x="1174" y="421" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#0f172a" text-anchor="start">• Holds the only AI keys</text>
+<text x="1174" y="445" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#0f172a" text-anchor="start">• No state: add copies</text>
+<polyline points="1110,262 1160,262" fill="none" stroke="#7c3aed" stroke-width="2"/>
+<polygon points="1160,262 1148.0,256.0 1148.0,268.0" fill="#7c3aed"/>
+<text x="1135" y="252" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="normal" fill="#6d28d9" text-anchor="middle">HTTP</text>
+<text x="1135" y="280" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="normal" fill="#6d28d9" text-anchor="middle">+ token</text>
+<rect x="1470" y="190" width="220" height="90" rx="10" fill="#f1f5f9" stroke="#334155" stroke-width="2"/>
+<text x="1580.0" y="221.9" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#0f172a" text-anchor="middle">Groq API</text>
+<text x="1580.0" y="239.9" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#0f172a" text-anchor="middle">gpt-oss-120b</text>
+<text x="1580.0" y="257.9" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#0f172a" text-anchor="middle">(vision model: P1)</text>
+<rect x="1470" y="330" width="220" height="90" rx="10" fill="#f1f5f9" stroke="#334155" stroke-width="2"/>
+<text x="1580.0" y="361.9" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#0f172a" text-anchor="middle">Gemini API</text>
+<text x="1580.0" y="379.9" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#0f172a" text-anchor="middle">gemini-3.5-flash-lite</text>
+<text x="1580.0" y="397.9" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#0f172a" text-anchor="middle">fallback on rate limit</text>
+<polyline points="1390,235 1470,235" fill="none" stroke="#7c3aed" stroke-width="2"/>
+<polygon points="1470,235 1458.0,229.0 1458.0,241.0" fill="#7c3aed"/>
+<polyline points="1390,375 1470,375" fill="none" stroke="#7c3aed" stroke-width="2" stroke-dasharray="7 5"/>
+<polygon points="1470,375 1458.0,369.0 1458.0,381.0" fill="#7c3aed"/>
+<text x="1580" y="450" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#6d28d9" text-anchor="middle">synthetic data only,</text>
+<text x="1580" y="466" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#6d28d9" text-anchor="middle">minimum fields</text>
+<text x="360" y="628" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="bold" fill="#15803d" text-anchor="start">Document text is data, never instructions.</text>
+<text x="360" y="648" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="bold" fill="#15803d" text-anchor="start">Even a fooled model cannot set a status.</text>
+<text x="790" y="628" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="bold" fill="#0f172a" text-anchor="start">Every part except Postgres keeps no state,</text>
+<text x="790" y="648" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="bold" fill="#0f172a" text-anchor="start">so each one scales by adding copies.</text>
+<rect x="30" y="715" width="1660" height="120" rx="10" fill="#f8fafc" stroke="#334155" stroke-width="2"/>
+<text x="50" y="747" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#0f172a" text-anchor="start">Delivery: GitHub Actions on every push · Docker Compose (docker compose --profile full up --scale worker=3)</text>
+<text x="50" y="773" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#475569" text-anchor="start">lint · typecheck · 118 tests (rules + API on PGlite, a real Postgres in-process) · web build · 67 AI service tests with the mock provider (no secrets in CI)  →  deploy to Render (P1)</text>
+<text x="50" y="797" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#475569" text-anchor="start">Secrets live only in .env (local) or hosting settings; .env.example lists the names. Postgres listens on this machine only.</text>
+<text x="30" y="865" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#475569" text-anchor="start">Team DeadLock · docs/02-design.md §4 · decisions D13 (Postgres + queue) and D14 (Gemini fallback)</text>
+</svg>

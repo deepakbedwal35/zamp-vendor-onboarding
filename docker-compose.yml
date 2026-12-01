@@ -1,0 +1,77 @@
+# Local development and the scaling demo. Synthetic data only; the credentials below are for this local container only.
+#
+#   docker compose up -d db                                   # just Postgres; run the API/worker/AI with npm and uv as usual
+#   docker compose --profile full up --build --scale worker=3 # everything in containers, with 3 queue workers
+#   (Windows: prefix with BUILDX_BAKE_ENTITLEMENTS_FS=0; Docker's build engine mishandles Windows Dockerfile paths.)
+#
+# Values come from the repo-root .env (never committed); safe local defaults apply when a value is not set.
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: onboard
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-onboard-local-dev}
+      POSTGRES_DB: onboardcheck
+    ports:
+      - "127.0.0.1:5433:5432" # host port 5433, so it never clashes with a locally installed Postgres on 5432
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U onboard -d onboardcheck"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  ai:
+    profiles: [full]
+    build: ./services/ai
+    environment:
+      AI_PROVIDER: ${AI_PROVIDER:-mock}
+      AI_FALLBACK_PROVIDER: ${AI_FALLBACK_PROVIDER:-}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GROQ_TEXT_MODEL: ${GROQ_TEXT_MODEL:-openai/gpt-oss-120b}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_TEXT_MODEL: ${GEMINI_TEXT_MODEL:-}
+      AI_INTERNAL_TOKEN: ${AI_INTERNAL_TOKEN:-local-dev-token}
+      AI_TIMEOUT_SECONDS: ${AI_TIMEOUT_SECONDS:-20}
+
+  # The API only accepts work and serves pages; it queues runs and never runs the pipeline itself (RUN_WORKER=false).
+  api:
+    profiles: [full]
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    environment: &api-env
+      NODE_ENV: development
+      PORT: 4000
+      DATABASE_URL: postgres://onboard:${POSTGRES_PASSWORD:-onboard-local-dev}@db:5432/onboardcheck
+      JWT_SECRET: ${JWT_SECRET:-} # set this (32+ chars) to run more than one API copy, so they all accept the same sessions
+      AI_SERVICE_URL: http://ai:8000
+      AI_INTERNAL_TOKEN: ${AI_INTERNAL_TOKEN:-local-dev-token}
+      DEMO_MODE: "true"
+      SEED_REVIEWER_PASSWORD: ${SEED_REVIEWER_PASSWORD:-}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-}
+      RUN_WORKER: "false"
+    ports:
+      - "127.0.0.1:4000:4000"
+    depends_on:
+      db: { condition: service_healthy }
+      ai: { condition: service_started }
+
+  # Queue workers: scale with --scale worker=N. They share the Postgres queue (FOR UPDATE SKIP LOCKED).
+  worker:
+    profiles: [full]
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    command: ["node", "--import", "tsx", "apps/api/src/worker-main.ts"]
+    environment:
+      <<: *api-env
+      WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-4}
+    depends_on:
+      db: { condition: service_healthy }
+      ai: { condition: service_started }
+
+volumes:
+  pgdata:

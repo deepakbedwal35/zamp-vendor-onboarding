@@ -1,0 +1,82 @@
+# Render Blueprint: the public demo (free plans, synthetic data only).
+#
+# Set up once: Render dashboard → New → Blueprint → pick this repo. Render asks for every value marked
+# `sync: false`; type them there. They are never committed.
+# After that, deploys happen only through GitHub Actions once CI passes (.github/workflows/deploy.yml calls
+# each service's deploy hook), so a red build never reaches the demo. That's why autoDeployTrigger is off.
+
+envVarGroups:
+  - name: onboardcheck-shared
+    envVars:
+      # The API and the AI service must share this token. Render generates it; no person ever sees it.
+      - key: AI_INTERNAL_TOKEN
+        generateValue: true
+
+databases:
+  - name: onboardcheck-db
+    plan: free
+    region: singapore
+    databaseName: onboardcheck
+    user: onboard
+    ipAllowList: [] # no access from outside Render: only our services can connect
+
+services:
+  # The API, the built web app and a queue worker in one service: free plans have no background workers.
+  # To scale out, set RUN_WORKER=false here and add worker services running apps/api/src/worker-main.ts.
+  - type: web
+    name: onboardcheck
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile.api
+    dockerContext: .
+    autoDeployTrigger: "off"
+    envVars:
+      - fromGroup: onboardcheck-shared
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: onboardcheck-db
+          property: connectionString
+      - key: DB_POOL_MAX
+        value: "5"
+      - key: RUN_WORKER
+        value: "true"
+      - key: WORKER_CONCURRENCY
+        value: "2" # fewer parallel AI calls keeps us under Groq's free rate limit; Gemini covers the rest
+      - key: JWT_SECRET
+        generateValue: true
+      - key: AI_SERVICE_URL
+        fromService:
+          type: web
+          name: onboardcheck-ai
+          envVarKey: RENDER_EXTERNAL_URL
+      - key: DEMO_MODE
+        value: "true"
+      - key: SEED_REVIEWER_PASSWORD
+        sync: false
+      - key: SEED_ADMIN_PASSWORD
+        sync: false
+
+  # The AI service. Public URL, but every route except /health needs the internal token.
+  - type: web
+    name: onboardcheck-ai
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./services/ai/Dockerfile
+    dockerContext: ./services/ai
+    autoDeployTrigger: "off"
+    envVars:
+      - fromGroup: onboardcheck-shared
+      - key: PORT
+        value: "8000" # the port the AI service image listens on
+      - key: AI_PROVIDER
+        value: groq
+      - key: AI_FALLBACK_PROVIDER
+        value: gemini
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false

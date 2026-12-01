@@ -1,0 +1,37 @@
+# API + queue worker image (same code, different command), which also serves the built web app.
+# Build from the repo root:  docker build -f Dockerfile.api -t onboard-api .
+# (It lives at the repo root because the image needs packages/rules and apps/web too.)
+
+# ---- Stage 1: build the web app into static files ----
+FROM node:22-slim AS web
+WORKDIR /app
+COPY package.json package-lock.json tsconfig.base.json ./
+COPY packages/rules packages/rules
+COPY apps/api/package.json apps/api/
+COPY apps/web apps/web
+RUN npm ci --workspace @onboard/web --no-audit --no-fund
+RUN npm run build --workspace @onboard/web
+
+# ---- Stage 2: the API and worker ----
+FROM node:22-slim
+WORKDIR /app
+
+# Install dependencies first, so code changes don't re-run npm ci.
+COPY package.json package-lock.json ./
+COPY packages/rules/package.json packages/rules/
+COPY apps/api/package.json apps/api/
+COPY apps/web/package.json apps/web/
+# Only the API workspace (and the rules package it links to), not the web app toolchain.
+RUN npm ci --workspace @onboard/api --no-audit --no-fund
+
+COPY tsconfig.base.json ./
+COPY packages/rules packages/rules
+COPY apps/api apps/api
+COPY samples samples
+COPY --from=web /app/apps/web/dist apps/web/dist
+ENV WEB_DIST_DIR=/app/apps/web/dist
+
+USER node
+EXPOSE 4000
+# node (not npm) is PID 1, so SIGTERM reaches the app and it shuts down gracefully.
+CMD ["node", "--import", "tsx", "apps/api/src/index.ts"]

@@ -1,0 +1,39 @@
+@import "tailwindcss";
+
+/* One ground, one ink, one accent; status colours are for check results only. */
+@theme {
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --color-ground: #f4f5f5;
+  --color-surface: #ffffff;
+  --color-sunk: #eef0f0;
+  --color-line: #e2e5e6;
+  --color-rule: #eceeef;
+  --color-control: #c4c9cc;
+  --color-ink: #141719;
+  --color-ink-2: #555c61;
+  --color-accent: #0b6a5b;
+  --color-good: #1d6b43;
+  --color-good-bg: #e2f3e9;
+  --color-warn: #87490a;
+  --color-warn-bg: #fcf1d8;
+  --color-bad: #9a1d1d;
+  --color-bad-bg: #fbe6e4;
+  --color-busy: #1f4e8a;
+  --color-busy-bg: #e5edf8;
+}
+
+body {
+  background: var(--color-ground);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
