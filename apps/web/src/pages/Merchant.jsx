@@ -1,14 +1,22 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router';
-import { api } from '../api';
-import { canResubmit, currentStage, DOC_LABEL, formatTime, merchantPollMs, resultBadge, STAGES, stateBadge } from '../lib';
-import type { MerchantRun, MerchantRunSummary, MerchantState } from '../types';
-import { Badge, ErrorNotice, Loading, PageTitle, Panel, ToneIcon } from '../ui';
+import { api } from '../api.js';
+import { canResubmit, currentStage, DOC_LABEL, formatTime, merchantPollMs, resultBadge, STAGES, stateBadge } from '../lib.js';
+import { Badge, ErrorNotice, Loading, PageTitle, Panel, ToneIcon } from '../ui.jsx';
 
-const TONE_TEXT = { good: 'text-good', warn: 'text-warn', bad: 'text-bad', busy: 'text-busy', neutral: 'text-ink-2' } as const;
+/**
+ * @typedef {import('../types.js').MerchantRun} MerchantRun
+ * @typedef {import('../types.js').MerchantRunSummary} MerchantRunSummary
+ * @typedef {import('../types.js').MerchantState} MerchantState
+ */
 
-/** Each stage as it runs, then every check that did not pass with its reason. */
-function MerchantStages({ run: r }: { run: MerchantRun }) {
+const TONE_TEXT = Object.freeze({ good: 'text-good', warn: 'text-warn', bad: 'text-bad', busy: 'text-busy', neutral: 'text-ink-2' });
+
+/**
+ * Each stage as it runs, then every check that did not pass with its reason.
+ * @param {{ run: MerchantRun }} props
+ */
+function MerchantStages({ run: r }) {
   const steps = r.steps ?? [];
   const problems = steps.flatMap((s) => s.problems);
   return (
@@ -17,7 +25,7 @@ function MerchantStages({ run: r }: { run: MerchantRun }) {
         <ol className="divide-y divide-rule">
           {STAGES.map(([stage, label]) => {
             const s = steps.find((x) => x.stage === stage);
-            const info = s ? resultBadge(s.status) : { text: 'Waiting', tone: 'neutral' as const };
+            const info = s ? resultBadge(s.status) : /** @type {const} */ ({ text: 'Waiting', tone: 'neutral' });
             return (
               <li key={stage} className="flex items-center gap-3 py-2.5 text-sm">
                 <span className={`flex-1 ${s ? 'font-medium' : 'text-ink-2'}`}>{label}</span>
@@ -59,7 +67,7 @@ function MerchantStages({ run: r }: { run: MerchantRun }) {
 export function ApplicationsPage() {
   const runs = useQuery({
     queryKey: ['applications'],
-    queryFn: () => api<{ runs: MerchantRunSummary[] }>('/api/applications').then((r) => r.runs),
+    queryFn: () => /** @type {Promise<{ runs: MerchantRunSummary[] }>} */ (api('/api/applications')).then((r) => r.runs),
     refetchInterval: (q) => (q.state.data?.some((r) => r.state === 'checking') ? 1000 : false),
   });
   if (runs.isPending) return <Loading />;
@@ -97,7 +105,8 @@ export function ApplicationsPage() {
   );
 }
 
-const CARD: Record<MerchantState, string> = {
+/** @type {Record<MerchantState, string>} */
+const CARD = {
   checking: 'border-busy/30',
   approved: 'border-good/40',
   confirming: 'border-line',
@@ -110,7 +119,7 @@ export function ApplicationPage() {
   const { runId } = useParams();
   const run = useQuery({
     queryKey: ['run', runId],
-    queryFn: () => api<MerchantRun>(`/api/runs/${runId}`),
+    queryFn: () => /** @type {Promise<MerchantRun>} */ (api(`/api/runs/${runId}`)),
     refetchInterval: (q) => merchantPollMs(q.state.data?.state),
   });
   if (run.isPending) return <Loading />;

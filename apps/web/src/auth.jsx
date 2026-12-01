@@ -1,19 +1,28 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, Navigate, NavLink, Outlet, useNavigate } from 'react-router';
-import { api } from './api';
-import type { MerchantRunSummary, Role, User } from './types';
-import { Loading } from './ui';
+import { api } from './api.js';
+import { Loading } from './ui.jsx';
+
+/**
+ * @typedef {import('./types.js').MerchantRunSummary} MerchantRunSummary
+ * @typedef {import('./types.js').Role} Role
+ * @typedef {import('./types.js').User} User
+ */
 
 export function useMe() {
   return useQuery({
     queryKey: ['me'],
-    queryFn: () => api<{ user: User }>('/api/auth/me').then((r) => r.user),
+    queryFn: () => /** @type {Promise<{ user: User }>} */ (api('/api/auth/me')).then((r) => r.user),
     retry: false,
     staleTime: 60_000,
   });
 }
 
-export function homeFor(role: Role): string {
+/**
+ * @param {Role} role
+ * @returns {string}
+ */
+export function homeFor(role) {
   return role === 'merchant' ? '/applications' : '/review';
 }
 
@@ -26,7 +35,8 @@ function Mark() {
   );
 }
 
-const NAV: Record<Role, [string, string][]> = {
+/** @type {Record<Role, Array<[string, string]>>} */
+const NAV = {
   merchant: [
     ['/applications', 'My applications'],
     ['/apply', 'Apply'],
@@ -38,7 +48,8 @@ const NAV: Record<Role, [string, string][]> = {
   ],
 };
 
-function Header({ user }: { user: User }) {
+/** @param {{ user: User }} props */
+function Header({ user }) {
   const qc = useQueryClient();
   const navigate = useNavigate();
   async function logout() {
@@ -73,8 +84,11 @@ function Header({ user }: { user: User }) {
   );
 }
 
-/** Only lets in the listed roles; a logged-out user goes to /login. */
-export function RequireRole({ roles }: { roles: Role[] }) {
+/**
+ * Only lets in the listed roles; a logged-out user goes to /login.
+ * @param {{ roles: Role[] }} props
+ */
+export function RequireRole({ roles }) {
   const me = useMe();
   if (me.isPending) return <Loading />;
   if (me.isError || !me.data) return <Navigate to="/login" replace />;
@@ -96,7 +110,7 @@ export function RoleHome() {
   const runs = useQuery({
     queryKey: ['applications'],
     // Same key and shape as ApplicationsPage, which reads this cache.
-    queryFn: () => api<{ runs: MerchantRunSummary[] }>('/api/applications').then((r) => r.runs),
+    queryFn: () => /** @type {Promise<{ runs: MerchantRunSummary[] }>} */ (api('/api/applications')).then((r) => r.runs),
     enabled: isMerchant,
   });
   if (me.isPending || (isMerchant && runs.isPending)) return <Loading />;

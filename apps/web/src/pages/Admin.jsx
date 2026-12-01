@@ -1,16 +1,20 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { api } from '../api';
-import { Button, ErrorNotice, Loading, Notice, PageTitle, Panel } from '../ui';
+import { api } from '../api.js';
+import { Button, ErrorNotice, Loading, Notice, PageTitle, Panel } from '../ui.jsx';
 
-interface Settings {
-  aiEnabled: boolean;
-}
+/**
+ * @typedef {{ aiEnabled: boolean }} Settings
+ */
 
 export default function AdminPage() {
   const qc = useQueryClient();
-  const settings = useQuery({ queryKey: ['settings'], queryFn: () => api<Settings>('/api/admin/settings') });
+  const settings = useQuery({
+    queryKey: ['settings'],
+    queryFn: () => /** @type {Promise<Settings>} */ (api('/api/admin/settings')),
+  });
   const save = useMutation({
-    mutationFn: (aiEnabled: boolean) => api<Settings>('/api/admin/settings', { method: 'PUT', json: { aiEnabled } }),
+    /** @param {boolean} aiEnabled */
+    mutationFn: (aiEnabled) => /** @type {Promise<Settings>} */ (api('/api/admin/settings', { method: 'PUT', json: { aiEnabled } })),
     onSuccess: (data) => qc.setQueryData(['settings'], data),
   });
 

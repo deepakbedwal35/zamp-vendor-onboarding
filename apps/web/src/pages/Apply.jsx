@@ -1,12 +1,23 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
-import { api, ApiError, buildApplicationData, fetchFile, fieldErrors } from '../api';
-import { DOC_LABEL } from '../lib';
-import type { DocType, MerchantForm, MerchantRun, Sample, SampleDoc, SampleSummary } from '../types';
-import { Button, ErrorNotice, Field, inputClass, Loading, Notice, PageTitle, Panel } from '../ui';
+import { api, ApiError, buildApplicationData, fetchFile, fieldErrors } from '../api.js';
+import { DOC_LABEL } from '../lib.js';
+import { Button, ErrorNotice, Field, inputClass, Loading, Notice, PageTitle, Panel } from '../ui.jsx';
 
-const EMPTY: MerchantForm = {
+/**
+ * @typedef {import('react').FormEvent} FormEvent
+ * @typedef {import('../types.js').DocType} DocType
+ * @typedef {import('../types.js').MerchantForm} MerchantForm
+ * @typedef {import('../types.js').MerchantRun} MerchantRun
+ * @typedef {import('../types.js').Sample} Sample
+ * @typedef {import('../types.js').SampleDoc} SampleDoc
+ * @typedef {import('../types.js').SampleSummary} SampleSummary
+ * @typedef {Exclude<keyof MerchantForm, 'entityType'>} TextKey
+ */
+
+/** @type {MerchantForm} */
+const EMPTY = {
   legalName: '',
   tradeName: '',
   entityType: 'sole_proprietor',
@@ -23,8 +34,8 @@ const EMPTY: MerchantForm = {
   ifsc: '',
 };
 
-type TextKey = Exclude<keyof MerchantForm, 'entityType'>;
-const GROUPS: { title: string; fields: [TextKey, string, string?][] }[] = [
+/** @type {Array<{ title: string, fields: Array<[TextKey, string, string?]> }>} */
+const GROUPS = [
   {
     title: 'Business',
     fields: [
@@ -60,14 +71,15 @@ const GROUPS: { title: string; fields: [TextKey, string, string?][] }[] = [
   },
 ];
 
-const DOC_TYPES: DocType[] = ['tax_certificate', 'bank_proof'];
+/** @type {DocType[]} */
+const DOC_TYPES = ['tax_certificate', 'bank_proof'];
 
 export default function ApplyPage() {
   const [params] = useSearchParams();
   const fromRun = params.get('from');
   const previous = useQuery({
     queryKey: ['run', fromRun],
-    queryFn: () => api<MerchantRun>(`/api/runs/${fromRun}`),
+    queryFn: () => /** @type {Promise<MerchantRun>} */ (api(`/api/runs/${fromRun}`)),
     enabled: !!fromRun,
   });
   if (fromRun && previous.isPending) return <Loading what="Loading your last application" />;
@@ -76,25 +88,30 @@ export default function ApplyPage() {
   return <ApplyForm key={fromRun ?? 'new'} initial={initial} previous={previous.data} />;
 }
 
-function ApplyForm({ initial, previous }: { initial: MerchantForm; previous?: MerchantRun }) {
-  const [form, setForm] = useState<MerchantForm>(initial);
-  const [files, setFiles] = useState<Partial<Record<DocType, File>>>({});
-  const [sampleNote, setSampleNote] = useState<string | null>(null);
+/** @param {{ initial: MerchantForm, previous?: MerchantRun }} props */
+function ApplyForm({ initial, previous }) {
+  const [form, setForm] = useState(initial);
+  /** @type {[Partial<Record<DocType, File>>, import('react').Dispatch<import('react').SetStateAction<Partial<Record<DocType, File>>>>]} */
+  const [files, setFiles] = useState(/** @type {Partial<Record<DocType, File>>} */ ({}));
+  /** @type {[string | null, import('react').Dispatch<import('react').SetStateAction<string | null>>]} */
+  const [sampleNote, setSampleNote] = useState(/** @type {string | null} */ (null));
   const navigate = useNavigate();
   const qc = useQueryClient();
   const isResubmit = !!previous;
 
   const samples = useQuery({
     queryKey: ['samples'],
-    queryFn: () => api<{ scenarios: SampleSummary[] }>('/api/samples').then((r) => r.scenarios),
+    queryFn: () => /** @type {Promise<{ scenarios: SampleSummary[] }>} */ (api('/api/samples')).then((r) => r.scenarios),
   });
 
   const loadSample = useMutation({
-    mutationFn: async ({ key, followup }: { key: string; followup: boolean }) => {
-      const sample = await api<Sample>(`/api/samples/${encodeURIComponent(key)}`);
-      const docs: SampleDoc[] = followup ? sample.followupDocuments : sample.documents;
-      const loaded = await Promise.all(docs.map(async (d) => [d.docType, await fetchFile(d.url, d.docType)] as const));
-      return { sample, followup, loaded: Object.fromEntries(loaded) as Partial<Record<DocType, File>> };
+    /** @param {{ key: string, followup: boolean }} args */
+    mutationFn: async ({ key, followup }) => {
+      const sample = /** @type {Sample} */ (await api(`/api/samples/${encodeURIComponent(key)}`));
+      /** @type {SampleDoc[]} */
+      const docs = followup ? sample.followupDocuments : sample.documents;
+      const loaded = await Promise.all(docs.map(async (d) => /** @type {const} */ ([d.docType, await fetchFile(d.url, d.docType)])));
+      return { sample, followup, loaded: /** @type {Partial<Record<DocType, File>>} */ (Object.fromEntries(loaded)) };
     },
     onSuccess: ({ sample, followup, loaded }) => {
       if (!followup) setForm({ ...EMPTY, ...sample.form });
@@ -104,7 +121,7 @@ function ApplyForm({ initial, previous }: { initial: MerchantForm; previous?: Me
   });
 
   const submit = useMutation({
-    mutationFn: () => api<{ runId: string }>('/api/applications', { method: 'POST', body: buildApplicationData(form, files) }),
+    mutationFn: () => /** @type {Promise<{ runId: string }>} */ (api('/api/applications', { method: 'POST', body: buildApplicationData(form, files) })),
     onSuccess: ({ runId }) => {
       qc.invalidateQueries({ queryKey: ['applications'] });
       navigate(`/applications/${runId}`);
@@ -113,9 +130,14 @@ function ApplyForm({ initial, previous }: { initial: MerchantForm; previous?: Me
 
   const errors = fieldErrors(submit.error);
   const topError = submit.error instanceof ApiError && submit.error.status === 400 && Object.keys(errors).length > 0 ? null : submit.error;
-  const set = (key: keyof MerchantForm, value: string) => setForm((f) => ({ ...f, [key]: value }));
+  /**
+   * @param {keyof MerchantForm} key
+   * @param {string} value
+   */
+  const set = (key, value) => setForm((f) => ({ ...f, [key]: value }));
 
-  function onSubmit(e: FormEvent) {
+  /** @param {FormEvent} e */
+  function onSubmit(e) {
     e.preventDefault();
     submit.mutate();
   }
@@ -229,7 +251,8 @@ function ApplyForm({ initial, previous }: { initial: MerchantForm; previous?: Me
   );
 }
 
-function SamplePicker(props: { id: string; label: string; options: SampleSummary[]; busy: boolean; button: string; onPick: (key: string) => void }) {
+/** @param {{ id: string, label: string, options: SampleSummary[], busy: boolean, button: string, onPick: (key: string) => void }} props */
+function SamplePicker(props) {
   const [key, setKey] = useState(props.options[0]?.key ?? '');
   return (
     <div className="flex flex-col gap-2 sm:flex-row sm:items-end">

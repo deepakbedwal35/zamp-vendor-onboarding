@@ -1,17 +1,30 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
-import { api, ApiError } from '../api';
-import { canConfirm, canOverride, checkCounts, currentStage, DOC_LABEL, duration, formatTime, resultBadge, STAGES, statusBadge } from '../lib';
-import type { Check, ReviewDocument, ReviewMessage, ReviewRun, Status, Step } from '../types';
-import { Badge, Button, ErrorNotice, Field, inputClass, Loading, Notice, Panel, Tag, ToneIcon } from '../ui';
-import { RiskText } from './Review';
+import { api, ApiError } from '../api.js';
+import { canConfirm, canOverride, checkCounts, currentStage, DOC_LABEL, duration, formatTime, resultBadge, STAGES, statusBadge } from '../lib.js';
+import { Badge, Button, ErrorNotice, Field, inputClass, Loading, Notice, Panel, Tag, ToneIcon } from '../ui.jsx';
+import { RiskText } from './Review.jsx';
+
+/**
+ * @typedef {import('react').FormEvent} FormEvent
+ * @typedef {import('../types.js').Check} Check
+ * @typedef {import('../types.js').ReviewDocument} ReviewDocument
+ * @typedef {import('../types.js').ReviewMessage} ReviewMessage
+ * @typedef {import('../types.js').ReviewRun} ReviewRun
+ * @typedef {import('../types.js').Status} Status
+ * @typedef {import('../types.js').Step} Step
+ */
 
 const CONFIDENCE_FLOOR = 0.7; // spec §11: extracted fields below this need a clearer copy
 const NAME_MATCH_THRESHOLD = 0.8; // spec §11: a name match needs this confidence
 
-/** The current time, ticking every second while `live`, so running stages count up. */
-function useNow(live: boolean): number {
+/**
+ * The current time, ticking every second while `live`, so running stages count up.
+ * @param {boolean} live
+ * @returns {number}
+ */
+function useNow(live) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (!live) return;
@@ -27,10 +40,11 @@ export default function ReviewRunPage() {
   const key = ['review-run', id];
   const run = useQuery({
     queryKey: key,
-    queryFn: () => api<ReviewRun>(`/api/runs/${id}`),
+    queryFn: () => /** @type {Promise<ReviewRun>} */ (api(`/api/runs/${id}`)),
     refetchInterval: (q) => (q.state.data?.status === 'running' ? 1000 : false),
   });
-  const onUpdated = (data: ReviewRun) => {
+  /** @param {ReviewRun} data */
+  const onUpdated = (data) => {
     qc.setQueryData(key, data);
     qc.invalidateQueries({ queryKey: ['queue'] });
     qc.invalidateQueries({ queryKey: ['stats'] });
@@ -61,7 +75,8 @@ export default function ReviewRunPage() {
   );
 }
 
-function RunHeader({ run: r }: { run: ReviewRun }) {
+/** @param {{ run: ReviewRun }} props */
+function RunHeader({ run: r }) {
   return (
     <header className="border-b border-line pb-5">
       <p className="mb-3 text-sm">
@@ -88,10 +103,11 @@ function RunHeader({ run: r }: { run: ReviewRun }) {
   );
 }
 
-const RESULT_TEXT = { good: 'text-good', warn: 'text-warn', bad: 'text-bad', busy: 'text-busy', neutral: 'text-ink-2' } as const;
+const RESULT_TEXT = Object.freeze({ good: 'text-good', warn: 'text-warn', bad: 'text-bad', busy: 'text-busy', neutral: 'text-ink-2' });
 
-function ResultWord({ status }: { status: Step['status'] | 'waiting' }) {
-  const info = status === 'waiting' ? { text: 'Waiting', tone: 'neutral' as const } : resultBadge(status);
+/** @param {{ status: Step['status'] | 'waiting' }} props */
+function ResultWord({ status }) {
+  const info = status === 'waiting' ? /** @type {const} */ ({ text: 'Waiting', tone: 'neutral' }) : resultBadge(status);
   return (
     <span className={`inline-flex items-center gap-1 font-medium ${RESULT_TEXT[info.tone]}`}>
       <ToneIcon tone={info.tone} />
@@ -100,7 +116,8 @@ function ResultWord({ status }: { status: Step['status'] | 'waiting' }) {
   );
 }
 
-function Stages({ steps, running }: { steps: Step[]; running: boolean }) {
+/** @param {{ steps: Step[], running: boolean }} props */
+function Stages({ steps, running }) {
   const now = useNow(running);
   return (
     <section aria-labelledby="stages-h">
@@ -110,7 +127,8 @@ function Stages({ steps, running }: { steps: Step[]; running: boolean }) {
       <ol aria-live="polite" className="divide-y divide-rule rounded-md border border-line bg-surface">
         {STAGES.map(([stage, label]) => {
           const step = steps.find((s) => s.stage === stage);
-          const row = (open: boolean) => (
+          /** @param {boolean} open */
+          const row = (open) => (
             <>
               <span aria-hidden="true" className={`w-4 shrink-0 text-ink-2 transition-transform ${open ? 'group-open:rotate-90' : 'invisible'}`}>
                 <svg viewBox="0 0 16 16" className="size-4">
@@ -147,7 +165,8 @@ function Stages({ steps, running }: { steps: Step[]; running: boolean }) {
   );
 }
 
-const EVIDENCE_LABEL: Record<string, string> = {
+/** @type {Record<string, string>} */
+const EVIDENCE_LABEL = {
   legalName: 'Legal name on the form',
   tradeName: 'Trade name on the form',
   holderOnForm: 'Bank account holder on the form',
@@ -156,7 +175,8 @@ const EVIDENCE_LABEL: Record<string, string> = {
   nameOnDocument: 'Name on the document',
   comparedWith: 'Compared with',
 };
-const VERDICT_TEXT: Record<string, string> = {
+/** @type {Record<string, string>} */
+const VERDICT_TEXT = {
   same_entity: 'The same business',
   different_entity: 'Different businesses',
   individual_person: 'A private individual',
@@ -164,10 +184,13 @@ const VERDICT_TEXT: Record<string, string> = {
 };
 const AI_KEYS = ['aiVerdict', 'aiConfidence', 'aiReasoning'];
 
-const humanize = (key: string) => EVIDENCE_LABEL[key] ?? key.replace(/([A-Z])/g, ' $1').replace(/^./, (c) => c.toUpperCase()).replace(/ ([A-Z])/g, (_, c: string) => ` ${c.toLowerCase()}`);
-const show = (v: unknown) => (v === null || v === undefined || v === '' ? '-' : typeof v === 'string' ? v : Array.isArray(v) ? v.join(', ') : JSON.stringify(v));
+/** @param {string} key */
+const humanize = (key) => EVIDENCE_LABEL[key] ?? key.replace(/([A-Z])/g, ' $1').replace(/^./, (c) => c.toUpperCase()).replace(/ ([A-Z])/g, (_, c) => ` ${c.toLowerCase()}`);
+/** @param {unknown} v */
+const show = (v) => (v === null || v === undefined || v === '' ? '-' : typeof v === 'string' ? v : Array.isArray(v) ? v.join(', ') : JSON.stringify(v));
 
-function CheckRow({ check: c }: { check: Check }) {
+/** @param {{ check: Check }} props */
+function CheckRow({ check: c }) {
   const evidence = Object.entries(c.evidence ?? {});
   const isAi = typeof c.evidence?.aiVerdict === 'string';
   const facts = evidence.filter(([k]) => !AI_KEYS.includes(k));
@@ -218,7 +241,8 @@ function CheckRow({ check: c }: { check: Check }) {
   );
 }
 
-function Fact({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
+/** @param {{ label: string, value: string, strong?: boolean }} props */
+function Fact({ label, value, strong }) {
   return (
     <>
       <dt className="text-ink-2">{label}</dt>
@@ -227,7 +251,8 @@ function Fact({ label, value, strong }: { label: string; value: string; strong?:
   );
 }
 
-function ConfidenceBar({ value, needed }: { value: number; needed: number }) {
+/** @param {{ value: number, needed: number }} props */
+function ConfidenceBar({ value, needed }) {
   const pct = Math.round(Math.min(1, Math.max(0, value)) * 100);
   return (
     <span className="flex items-center gap-3">
@@ -241,7 +266,8 @@ function ConfidenceBar({ value, needed }: { value: number; needed: number }) {
   );
 }
 
-function Result({ run: r }: { run: ReviewRun }) {
+/** @param {{ run: ReviewRun }} props */
+function Result({ run: r }) {
   const problems = r.steps.flatMap((s) => s.checks).filter((c) => c.result !== 'pass');
   const overridden = r.effectiveStatus !== r.status;
   return (
@@ -303,7 +329,8 @@ function Result({ run: r }: { run: ReviewRun }) {
   );
 }
 
-function MerchantTodo({ run: r }: { run: ReviewRun }) {
+/** @param {{ run: ReviewRun }} props */
+function MerchantTodo({ run: r }) {
   if (r.actionItems.length === 0) return null;
   const labels = new Map(r.steps.flatMap((s) => s.checks).map((c) => [c.id, c.label]));
   return (
@@ -323,7 +350,8 @@ function MerchantTodo({ run: r }: { run: ReviewRun }) {
   );
 }
 
-function Documents({ docs }: { docs: ReviewDocument[] }) {
+/** @param {{ docs: ReviewDocument[] }} props */
+function Documents({ docs }) {
   if (docs.length === 0) return null;
   return (
     <Panel title="Documents">
@@ -386,15 +414,17 @@ function Documents({ docs }: { docs: ReviewDocument[] }) {
   );
 }
 
-function Decision({ run: r, onUpdated }: { run: ReviewRun; onUpdated: (d: ReviewRun) => void }) {
-  const [status, setStatus] = useState<Status>('APPROVED');
+/** @param {{ run: ReviewRun, onUpdated: (d: ReviewRun) => void }} props */
+function Decision({ run: r, onUpdated }) {
+  /** @type {[Status, import('react').Dispatch<import('react').SetStateAction<Status>>]} */
+  const [status, setStatus] = useState(/** @type {Status} */ ('APPROVED'));
   const [reason, setReason] = useState('');
   const confirm = useMutation({
-    mutationFn: () => api<ReviewRun>(`/api/runs/${r.id}/confirm`, { method: 'POST' }),
+    mutationFn: () => /** @type {Promise<ReviewRun>} */ (api(`/api/runs/${r.id}/confirm`, { method: 'POST' })),
     onSuccess: onUpdated,
   });
   const override = useMutation({
-    mutationFn: () => api<ReviewRun>(`/api/runs/${r.id}/override`, { method: 'POST', json: { status, reason } }),
+    mutationFn: () => /** @type {Promise<ReviewRun>} */ (api(`/api/runs/${r.id}/override`, { method: 'POST', json: { status, reason } })),
     onSuccess: (d) => {
       setReason('');
       onUpdated(d);
@@ -402,7 +432,8 @@ function Decision({ run: r, onUpdated }: { run: ReviewRun; onUpdated: (d: Review
   });
   const tooShort = reason.trim().length < 10;
 
-  function onOverride(e: FormEvent) {
+  /** @param {FormEvent} e */
+  function onOverride(e) {
     e.preventDefault();
     if (!tooShort && window.confirm(`Override this run to ${statusBadge(status).text}?`)) override.mutate();
   }
@@ -430,7 +461,7 @@ function Decision({ run: r, onUpdated }: { run: ReviewRun; onUpdated: (d: Review
           <form onSubmit={onOverride} className="space-y-3" noValidate>
             <h3 className="text-sm font-semibold">Override</h3>
             <Field id="ov-status" label="New status">
-              <select id="ov-status" value={status} onChange={(e) => setStatus(e.target.value as Status)} className={inputClass}>
+              <select id="ov-status" value={status} onChange={(e) => setStatus(/** @type {Status} */ (e.target.value))} className={inputClass}>
                 <option value="APPROVED">Approved</option>
                 <option value="PENDING">Pending</option>
                 <option value="REJECTED">Rejected</option>
@@ -452,25 +483,30 @@ function Decision({ run: r, onUpdated }: { run: ReviewRun; onUpdated: (d: Review
   );
 }
 
-const problemText = (p: unknown): string =>
-  typeof p === 'string' ? p : typeof (p as { message?: unknown })?.message === 'string' ? (p as { message: string }).message : JSON.stringify(p);
+/**
+ * @param {unknown} p
+ * @returns {string}
+ */
+const problemText = (p) =>
+  typeof p === 'string' ? p : typeof /** @type {{ message?: unknown } | null} */ (p)?.message === 'string' ? /** @type {{ message: string }} */ (p).message : JSON.stringify(p);
 
-function MessageEditor({ message: m, onUpdated }: { message: ReviewMessage; onUpdated: (d: ReviewRun) => void }) {
+/** @param {{ message: ReviewMessage, onUpdated: (d: ReviewRun) => void }} props */
+function MessageEditor({ message: m, onUpdated }) {
   const [subject, setSubject] = useState(m.subject);
   const [body, setBody] = useState(m.body);
   const dirty = subject !== m.subject || body !== m.body;
   const save = useMutation({
-    mutationFn: () => api<ReviewRun>(`/api/messages/${m.id}`, { method: 'PUT', json: { subject, body } }),
+    mutationFn: () => /** @type {Promise<ReviewRun>} */ (api(`/api/messages/${m.id}`, { method: 'PUT', json: { subject, body } })),
     onSuccess: onUpdated,
   });
   const send = useMutation({
     mutationFn: async () => {
-      if (dirty) await api<ReviewRun>(`/api/messages/${m.id}`, { method: 'PUT', json: { subject, body } });
-      return api<ReviewRun>(`/api/messages/${m.id}/send`, { method: 'POST' });
+      if (dirty) await api(`/api/messages/${m.id}`, { method: 'PUT', json: { subject, body } });
+      return /** @type {Promise<ReviewRun>} */ (api(`/api/messages/${m.id}/send`, { method: 'POST' }));
     },
     onSuccess: onUpdated,
   });
-  const problems = send.error instanceof ApiError && send.error.status === 422 && Array.isArray(send.error.details) ? (send.error.details as unknown[]).map(problemText) : [];
+  const problems = send.error instanceof ApiError && send.error.status === 422 && Array.isArray(send.error.details) ? send.error.details.map(problemText) : [];
   const source = m.source === 'ai' ? 'Drafted by AI' : 'Standard template';
 
   if (m.status === 'sent') {
@@ -526,7 +562,8 @@ function MessageEditor({ message: m, onUpdated }: { message: ReviewMessage; onUp
   );
 }
 
-function History({ run: r }: { run: ReviewRun }) {
+/** @param {{ run: ReviewRun }} props */
+function History({ run: r }) {
   if (r.history.length <= 1) return null;
   return (
     <Panel title="This merchant's runs">
@@ -549,7 +586,8 @@ function History({ run: r }: { run: ReviewRun }) {
   );
 }
 
-function AiCalls({ calls }: { calls: ReviewRun['aiCalls'] }) {
+/** @param {{ calls: ReviewRun['aiCalls'] }} props */
+function AiCalls({ calls }) {
   return (
     <Panel title="AI calls">
       {calls.length === 0 ? (

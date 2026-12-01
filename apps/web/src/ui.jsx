@@ -1,9 +1,15 @@
 // Small shared pieces, Tailwind only. Results always show colour, an icon and words together.
-import type { ButtonHTMLAttributes, ReactNode } from 'react';
-import { ApiError } from './api';
-import type { BadgeInfo, Tone } from './lib';
+import { ApiError } from './api.js';
 
-const TONE: Record<Tone, string> = {
+/**
+ * @typedef {import('react').ButtonHTMLAttributes<HTMLButtonElement>} ButtonHTMLAttributes
+ * @typedef {import('react').ReactNode} ReactNode
+ * @typedef {import('./lib.js').BadgeInfo} BadgeInfo
+ * @typedef {import('./lib.js').Tone} Tone
+ */
+
+/** @type {Record<Tone, string>} */
+const TONE = {
   good: 'bg-good-bg text-good',
   warn: 'bg-warn-bg text-warn',
   bad: 'bg-bad-bg text-bad',
@@ -11,7 +17,8 @@ const TONE: Record<Tone, string> = {
   neutral: 'bg-sunk text-ink-2',
 };
 
-const ICON_PATH: Record<Tone, string> = {
+/** @type {Record<Tone, string>} */
+const ICON_PATH = {
   good: 'M3.5 8.5l3 3 6-7',
   warn: 'M8 3v6M8 12v.5',
   bad: 'M4 4l8 8M12 4l-8 8',
@@ -19,7 +26,8 @@ const ICON_PATH: Record<Tone, string> = {
   neutral: 'M4 8h8',
 };
 
-export function ToneIcon({ tone }: { tone: Tone }) {
+/** @param {{ tone: Tone }} props */
+export function ToneIcon({ tone }) {
   return (
     <svg viewBox="0 0 16 16" className="size-3.5 shrink-0" aria-hidden="true">
       <path d={ICON_PATH[tone]} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
@@ -27,7 +35,8 @@ export function ToneIcon({ tone }: { tone: Tone }) {
   );
 }
 
-export function Badge({ info, size = 'sm' }: { info: BadgeInfo; size?: 'sm' | 'md' }) {
+/** @param {{ info: BadgeInfo, size?: 'sm' | 'md' }} props */
+export function Badge({ info, size = 'sm' }) {
   const pad = size === 'md' ? 'px-2 py-1 text-sm' : 'px-1.5 py-0.5 text-xs';
   return (
     <span className={`inline-flex items-center gap-1 rounded-sm font-medium whitespace-nowrap ${pad} ${TONE[info.tone]}`}>
@@ -37,13 +46,16 @@ export function Badge({ info, size = 'sm' }: { info: BadgeInfo; size?: 'sm' | 'm
   );
 }
 
-/** A plain tag for flags such as "AI-assisted"; never colour alone, the words carry it. */
-export function Tag({ children, tone = 'neutral' }: { children: ReactNode; tone?: Tone }) {
+/**
+ * A plain tag for flags such as "AI-assisted"; never colour alone, the words carry it.
+ * @param {{ children: ReactNode, tone?: Tone }} props
+ */
+export function Tag({ children, tone = 'neutral' }) {
   return <span className={`inline-flex items-center rounded-sm px-1.5 py-0.5 text-xs font-medium whitespace-nowrap ${TONE[tone]}`}>{children}</span>;
 }
 
-type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'secondary' | 'danger' };
-export function Button({ variant = 'primary', className = '', ...props }: ButtonProps) {
+/** @param {ButtonHTMLAttributes & { variant?: 'primary' | 'secondary' | 'danger' }} props */
+export function Button({ variant = 'primary', className = '', ...props }) {
   const look = {
     primary: 'bg-ink text-white hover:bg-[#2c3135] active:bg-black',
     secondary: 'bg-surface text-ink border border-control hover:bg-sunk active:bg-line',
@@ -61,7 +73,8 @@ export function Button({ variant = 'primary', className = '', ...props }: Button
 export const inputClass =
   'block w-full rounded-sm border border-control bg-surface px-3 py-2 text-base text-ink sm:text-sm aria-[invalid=true]:border-bad';
 
-export function Field({ id, label, error, hint, children }: { id: string; label: string; error?: string; hint?: string; children: ReactNode }) {
+/** @param {{ id: string, label: string, error?: string, hint?: string, children: ReactNode }} props */
+export function Field({ id, label, error, hint, children }) {
   return (
     <div>
       <label htmlFor={id} className="mb-1 block text-sm font-medium">
@@ -79,7 +92,8 @@ export function Field({ id, label, error, hint, children }: { id: string; label:
   );
 }
 
-export function Panel({ title, action, children, className = '' }: { title?: ReactNode; action?: ReactNode; children: ReactNode; className?: string }) {
+/** @param {{ title?: ReactNode, action?: ReactNode, children: ReactNode, className?: string }} props */
+export function Panel({ title, action, children, className = '' }) {
   return (
     <section className={`rounded-md border border-line bg-surface ${className}`}>
       {title && (
@@ -93,7 +107,8 @@ export function Panel({ title, action, children, className = '' }: { title?: Rea
   );
 }
 
-export function Notice({ tone, title, children }: { tone: Tone; title?: string; children?: ReactNode }) {
+/** @param {{ tone: Tone, title?: string, children?: ReactNode }} props */
+export function Notice({ tone, title, children }) {
   return (
     <div role={tone === 'bad' ? 'alert' : 'status'} className={`flex gap-2 rounded-sm px-3 py-2.5 text-sm ${TONE[tone]}`}>
       <span className="mt-0.5">
@@ -107,13 +122,15 @@ export function Notice({ tone, title, children }: { tone: Tone; title?: string; 
   );
 }
 
-export function ErrorNotice({ error }: { error: unknown }) {
+/** @param {{ error: unknown }} props */
+export function ErrorNotice({ error }) {
   if (!error) return null;
   const message = error instanceof ApiError ? error.message : 'Could not reach the server. Please try again.';
   return <Notice tone="bad">{message}</Notice>;
 }
 
-export function Loading({ what = 'Loading' }: { what?: string }) {
+/** @param {{ what?: string }} props */
+export function Loading({ what = 'Loading' }) {
   return (
     <p role="status" className="py-8 text-sm text-ink-2">
       {what}…
@@ -121,7 +138,8 @@ export function Loading({ what = 'Loading' }: { what?: string }) {
   );
 }
 
-export function PageTitle({ children, sub }: { children: ReactNode; sub?: ReactNode }) {
+/** @param {{ children: ReactNode, sub?: ReactNode }} props */
+export function PageTitle({ children, sub }) {
   return (
     <div className="mb-5">
       <h1 className="text-2xl font-semibold tracking-tight">{children}</h1>

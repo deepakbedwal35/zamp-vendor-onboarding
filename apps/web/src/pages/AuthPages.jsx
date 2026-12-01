@@ -1,11 +1,16 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { api } from '../api';
-import type { User } from '../types';
-import { Button, ErrorNotice, Field, inputClass } from '../ui';
+import { api } from '../api.js';
+import { Button, ErrorNotice, Field, inputClass } from '../ui.jsx';
 
-function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
+/**
+ * @typedef {import('react').FormEvent} FormEvent
+ * @typedef {import('../types.js').User} User
+ */
+
+/** @param {{ mode: 'login' | 'signup' }} props */
+function AuthForm({ mode }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const qc = useQueryClient();
@@ -13,7 +18,7 @@ function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
   const isLogin = mode === 'login';
 
   const submit = useMutation({
-    mutationFn: () => api<{ user: User }>(`/api/auth/${mode}`, { method: 'POST', json: { email, password } }),
+    mutationFn: () => /** @type {Promise<{ user: User }>} */ (api(`/api/auth/${mode}`, { method: 'POST', json: { email, password } })),
     onSuccess: ({ user }) => {
       qc.clear();
       qc.setQueryData(['me'], user);
@@ -21,7 +26,8 @@ function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
     },
   });
 
-  function onSubmit(e: FormEvent) {
+  /** @param {FormEvent} e */
+  function onSubmit(e) {
     e.preventDefault();
     submit.mutate();
   }

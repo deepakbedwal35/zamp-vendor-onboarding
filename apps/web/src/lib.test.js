@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { ApiError, buildApplicationData, fieldErrors, toApiError } from './api';
-import { canConfirm, canResubmit, checkCounts, currentStage, duration, merchantPollMs, stateBadge, statusBadge } from './lib';
-import type { MerchantForm } from './types';
+import { ApiError, buildApplicationData, fieldErrors, toApiError } from './api.js';
+import { canConfirm, canResubmit, checkCounts, currentStage, duration, merchantPollMs, stateBadge, statusBadge } from './lib.js';
 
-const FORM: MerchantForm = {
+/**
+ * @typedef {import('./types.js').MerchantForm} MerchantForm
+ */
+
+/** @type {MerchantForm} */
+const FORM = {
   legalName: 'Sri Lakshmi Enterprises',
   tradeName: '',
   entityType: 'sole_proprietor',
@@ -24,15 +28,15 @@ describe('buildApplicationData', () => {
   it('sends the form as JSON and attaches chosen files under their doc type', async () => {
     const pdf = new File(['%PDF-1.4'], 'gst.pdf', { type: 'application/pdf' });
     const data = buildApplicationData(FORM, { tax_certificate: pdf });
-    const form = JSON.parse(data.get('form') as string);
+    const form = JSON.parse(/** @type {string} */ (data.get('form')));
     expect(form.legalName).toBe('Sri Lakshmi Enterprises');
     expect('tradeName' in form).toBe(false); // blank optional field is left out
-    expect((data.get('tax_certificate') as File).name).toBe('gst.pdf');
+    expect(/** @type {File} */ (data.get('tax_certificate')).name).toBe('gst.pdf');
     expect(data.get('bank_proof')).toBeNull(); // not chosen: carried over by the API
   });
 
   it('keeps a filled trade name', () => {
-    const form = JSON.parse(buildApplicationData({ ...FORM, tradeName: 'SLE' }, {}).get('form') as string);
+    const form = JSON.parse(/** @type {string} */ (buildApplicationData({ ...FORM, tradeName: 'SLE' }, {}).get('form')));
     expect(form.tradeName).toBe('SLE');
   });
 });

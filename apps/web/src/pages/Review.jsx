@@ -1,19 +1,26 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams, useSearchParams } from 'react-router';
-import { api } from '../api';
-import { formatTime, percent, statusBadge } from '../lib';
-import type { QueueRun, Risk, RunStatus, Stats } from '../types';
-import { Badge, ErrorNotice, inputClass, Loading, PageTitle, Panel, Tag } from '../ui';
+import { api } from '../api.js';
+import { formatTime, percent, statusBadge } from '../lib.js';
+import { Badge, ErrorNotice, inputClass, Loading, PageTitle, Panel, Tag } from '../ui.jsx';
+
+/**
+ * @typedef {import('../types.js').QueueRun} QueueRun
+ * @typedef {import('../types.js').Risk} Risk
+ * @typedef {import('../types.js').RunStatus} RunStatus
+ * @typedef {import('../types.js').Stats} Stats
+ */
 
 function StatsRow() {
   const stats = useQuery({
     queryKey: ['stats'],
-    queryFn: () => api<Stats>('/api/review/stats'),
+    queryFn: () => /** @type {Promise<Stats>} */ (api('/api/review/stats')),
     refetchInterval: 5000,
   });
   if (stats.isError) return <ErrorNotice error={stats.error} />;
   const s = stats.data;
-  const items: [string, string, string?][] = s
+  /** @type {Array<[string, string, string?]>} */
+  const items = s
     ? [
         ['Approved', String(s.approved), s.runs > 0 ? `${percent(s.firstTimeRight)} first time right` : undefined],
         ['Pending', String(s.pending)],
@@ -40,7 +47,8 @@ function StatsRow() {
   );
 }
 
-function Flags({ run }: { run: Pick<QueueRun, 'aiAssisted' | 'awaitingConfirmation' | 'overridden'> }) {
+/** @param {{ run: Pick<QueueRun, 'aiAssisted' | 'awaitingConfirmation' | 'overridden'> }} props */
+function Flags({ run }) {
   return (
     <span className="flex flex-wrap gap-1">
       {run.awaitingConfirmation && <Tag tone="warn">Awaiting confirmation</Tag>}
@@ -50,7 +58,8 @@ function Flags({ run }: { run: Pick<QueueRun, 'aiAssisted' | 'awaitingConfirmati
   );
 }
 
-export function RiskText({ risk }: { risk: Risk | null }) {
+/** @param {{ risk: Risk | null }} props */
+export function RiskText({ risk }) {
   if (!risk) return <span className="text-ink-2">-</span>;
   const look = { LOW: 'text-ink-2', MEDIUM: 'text-warn', HIGH: 'text-bad font-semibold' }[risk];
   return <span className={look}>{risk.charAt(0) + risk.slice(1).toLowerCase()} risk</span>;
@@ -70,11 +79,15 @@ export function ReviewQueuePage() {
 
   const runs = useQuery({
     queryKey: ['queue', qs],
-    queryFn: () => api<{ runs: QueueRun[] }>(`/api/review/runs${qs ? `?${qs}` : ''}`).then((r) => r.runs),
+    queryFn: () => /** @type {Promise<{ runs: QueueRun[] }>} */ (api(`/api/review/runs${qs ? `?${qs}` : ''}`)).then((r) => r.runs),
     refetchInterval: 5000,
   });
 
-  function setFilter(key: string, value: string) {
+  /**
+   * @param {string} key
+   * @param {string} value
+   */
+  function setFilter(key, value) {
     const next = new URLSearchParams(params);
     if (value) next.set(key, value);
     else next.delete(key);
@@ -194,8 +207,8 @@ export function MerchantHistoryPage() {
   const data = useQuery({
     queryKey: ['merchant', id],
     queryFn: () =>
-      api<{ merchant: { legalName: string; tradeName: string | null; state: string }; runs: { id: string; runNumber: number; status: RunStatus; risk: Risk | null; startedAt: string }[] }>(
-        `/api/review/merchants/${id}`,
+      /** @type {Promise<{ merchant: { legalName: string, tradeName: string | null, state: string }, runs: Array<{ id: string, runNumber: number, status: RunStatus, risk: Risk | null, startedAt: string }> }>} */ (
+        api(`/api/review/merchants/${id}`)
       ),
   });
   if (data.isPending) return <Loading />;

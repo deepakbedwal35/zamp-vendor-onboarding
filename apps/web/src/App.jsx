@@ -1,11 +1,11 @@
 import { Navigate, Route, Routes } from 'react-router';
-import { RequireRole, RoleHome } from './auth';
-import Admin from './pages/Admin';
-import Apply from './pages/Apply';
-import { LoginPage, SignupPage } from './pages/AuthPages';
-import { ApplicationPage, ApplicationsPage } from './pages/Merchant';
-import { MerchantHistoryPage, ReviewQueuePage } from './pages/Review';
-import ReviewRun from './pages/ReviewRun';
+import { RequireRole, RoleHome } from './auth.jsx';
+import Admin from './pages/Admin.jsx';
+import Apply from './pages/Apply.jsx';
+import { LoginPage, SignupPage } from './pages/AuthPages.jsx';
+import { ApplicationPage, ApplicationsPage } from './pages/Merchant.jsx';
+import { MerchantHistoryPage, ReviewQueuePage } from './pages/Review.jsx';
+import ReviewRun from './pages/ReviewRun.jsx';
 
 export default function App() {
   return (
