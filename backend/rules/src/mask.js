@@ -1,3 +1,4 @@
+// Sensitive identifier masking for PAN, GSTIN, and bank accounts (used by rules and api/views).
 /**
  * ABCPS4321K → ABCPS****K
  * @param {string} pan

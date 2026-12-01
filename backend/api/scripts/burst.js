@@ -1,3 +1,4 @@
+// Concurrent burst load-test script for a running stack (run via npm run burst).
 /**
  * Scaling demo against a RUNNING system: N merchants submit AT THE SAME TIME (the sample scenarios, in turn).
  * Shows how fast the API accepts them (it only queues), how long until every one is decided,

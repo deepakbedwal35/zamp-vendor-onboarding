@@ -1,3 +1,4 @@
+// End-to-end smoke test script against a running stack (run via npm run smoke).
 /**
  * End-to-end smoke test against a RUNNING system (API + worker + AI service, mock or live Groq).
  * Plays every sample scenario like a real user: sign up, load the sample, upload its PDFs,

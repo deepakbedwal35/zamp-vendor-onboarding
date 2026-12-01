@@ -37,16 +37,17 @@ This file is the context and rule set I give to **any** AI coding assistant work
 | `docs/ai-assisted-engineering.md` | Log of AI-assisted building |
 | `docs/spec.md` | Full build specification: **read the relevant section before building** |
 | `docs/ai-design.md` | AI design note: role, safeguards, evaluation plan |
-| `services/ai/app/prompts/` | Versioned prompts. Bump `version:` whenever a prompt changes. |
+| `docs/project-structure.md` | Annotated directory tree and "Where do I change X?" guide |
+| `backend/ai-service/app/prompts/` | Versioned prompts. Bump `version:` whenever a prompt changes. |
 | `eval/datasets/` | Labelled evaluation data (synthetic only) |
-| `apps/web/` | React app (merchant, reviewer, admin screens) |
-| `apps/api/` | Express API: pipeline, auth, decisions |
-| `packages/rules/` | Pure rule functions + unit tests (no I/O, no AI) |
-| `services/ai/` | FastAPI AI service (extract, judge, draft); internal-token protected |
-| `.github/workflows/ci.yml` | Lint, typecheck, tests, build on every push (mock AI, no secrets) |
+| `frontend/` | React app (merchant, reviewer, admin screens) |
+| `backend/api/` | Express API + queue worker: routes, controllers, services, repositories, pipeline |
+| `backend/rules/` | Pure rule functions + unit tests (no I/O, no AI) |
+| `backend/ai-service/` | FastAPI AI service (extract, judge, draft); internal-token protected |
+| `.github/workflows/ci.yml` | Lint, tests, build on every push (mock AI, no secrets) |
 
 ## Commands
 
-- `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`: run from the repo root.
-- `cd services/ai && uv run pytest`: AI service tests.
+- `npm test`, `npm run lint`, `npm run build`: run from the repo root.
+- `cd backend/ai-service && uv run pytest`: AI service tests.
 - Always run the relevant tests before saying a task is done.

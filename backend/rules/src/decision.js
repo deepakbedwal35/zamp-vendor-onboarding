@@ -1,3 +1,4 @@
+// Deterministic decision policy combining checks into status, risk, and confirmation gate (used by pipeline).
 /**
  * @typedef {import('./types.js').ActionItem} ActionItem
  * @typedef {import('./types.js').Check} Check

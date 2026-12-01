@@ -1,3 +1,4 @@
+// Unit tests for decide() and summarise() (run by Vitest).
 import { describe, expect, it } from 'vitest';
 import { decide } from './decision.js';
 import { check } from './fixtures.js';

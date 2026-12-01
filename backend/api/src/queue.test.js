@@ -1,3 +1,4 @@
+// Integration tests for Postgres SKIP LOCKED queue, retries, and stale-job recovery (run by Vitest).
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { claimJob, requeueStale } from './jobs/queue.js';
 import { closeTemplate, login, makeTestApp, newMerchant, REVIEWER, submit } from './test/harness.js';

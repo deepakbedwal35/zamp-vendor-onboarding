@@ -1,3 +1,4 @@
+// Integration tests for health, 404/JSON error handling, and auth routes (run by Vitest).
 import request from 'supertest';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { closeTemplate, login, makeTestApp, newMerchant, REVIEWER } from './test/harness.js';

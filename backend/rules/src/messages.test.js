@@ -1,3 +1,4 @@
+// Unit tests for verifyMessage() and templateMessage() (run by Vitest).
 import { describe, expect, it } from 'vitest';
 import { templateMessage, verifyMessage } from './messages.js';
 

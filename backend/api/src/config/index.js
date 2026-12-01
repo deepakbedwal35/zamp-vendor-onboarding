@@ -1,3 +1,4 @@
+// Environment variable loader and Zod config schema (used by server.js, worker.js, test/harness.js).
 import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';

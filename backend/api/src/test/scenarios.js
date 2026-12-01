@@ -1,3 +1,4 @@
+// Synthetic forms, PDF builders, and FakeAi scenario scripts (used by test/harness.js and *.test.js).
 import { gstinCheckDigit } from '@onboard/rules';
 import { extraction } from './fake-ai.js';
 

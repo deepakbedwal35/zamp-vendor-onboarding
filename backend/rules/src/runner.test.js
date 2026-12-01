@@ -1,3 +1,4 @@
+// Unit tests for cleanForm() and stage rule runners (run by Vitest).
 import { describe, expect, it } from 'vitest';
 import { decide } from './decision.js';
 import { HAPPY_FORM } from './fixtures.js';

@@ -1,3 +1,4 @@
+// Scripted in-memory AI client for offline API tests (used by test/harness.js).
 import { AiUnavailableError } from '../clients/ai.js';
 
 /**

@@ -1,3 +1,4 @@
+// Vite build and /api dev proxy configuration (used by npm run dev/build).
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';

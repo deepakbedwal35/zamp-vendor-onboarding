@@ -1,3 +1,4 @@
+// Document quality, cross-check, bank-holder, and AI-unavailable rules (used by pipeline).
 import { fail, pass, warn } from './check.js';
 import { GSTIN_RE } from './format.js';
 import { hasValidGstinChecksum } from './gstin.js';

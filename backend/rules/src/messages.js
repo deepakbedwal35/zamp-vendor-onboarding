@@ -1,3 +1,4 @@
+// AI-drafted message safety verifier and deterministic template fallback (used by pipeline and review service).
 /**
  * @typedef {import('./types.js').ActionItem} ActionItem
  * @typedef {import('./types.js').DraftMessage} DraftMessage

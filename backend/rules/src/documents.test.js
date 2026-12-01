@@ -1,3 +1,4 @@
+// Unit tests for document and bank-holder rules (run by Vitest).
 import { describe, expect, it } from 'vitest';
 import { decide } from './decision.js';
 import { aiUnavailableCheck, bankHolderCheck, runDocumentChecks } from './documents.js';

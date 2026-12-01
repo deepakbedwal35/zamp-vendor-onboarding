@@ -1,3 +1,4 @@
+// PGlite adapter implementing the Db interface for in-process Postgres tests (used by test/harness.js).
 import { makeDb, noNestedTx } from '../db/database.js';
 
 /**

@@ -1,3 +1,4 @@
+// Synthetic HAPPY_FORM and check() test fixtures (used by *.test.js).
 /**
  * @typedef {import('./types.js').Check} Check
  * @typedef {import('./types.js').MerchantForm} MerchantForm

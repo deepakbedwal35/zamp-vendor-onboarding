@@ -1,3 +1,4 @@
+// Unit tests for GSTIN checksum and state code helpers (run by Vitest).
 import { describe, expect, it } from 'vitest';
 import { gstinCheckDigit, hasValidGstinChecksum, isKnownStateCode, stateNameForCode } from './gstin.js';
 

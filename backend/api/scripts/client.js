@@ -1,3 +1,4 @@
+// Cookie-keeping HTTP client helpers for live smoke and burst scripts (used by smoke.js, burst.js).
 /** A tiny cookie-keeping HTTP client for the scripts that drive a RUNNING system (smoke.js, burst.js). */
 export const BASE = process.env.SMOKE_BASE_URL ?? 'http://localhost:4000';
 

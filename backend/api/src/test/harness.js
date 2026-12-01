@@ -1,3 +1,4 @@
+// PGlite + FakeAi test app factory and auth/submission helpers (used by *.test.js).
 import { PGlite } from '@electric-sql/pglite';
 import request from 'supertest';
 import { loadConfig } from '../config/index.js';

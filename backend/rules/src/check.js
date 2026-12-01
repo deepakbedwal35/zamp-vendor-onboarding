@@ -1,3 +1,4 @@
+// Check result constructors: pass, fail, warn (used by all rule modules and pipeline).
 /**
  * @typedef {import('./types.js').Check} Check
  * @typedef {import('./types.js').Severity} Severity

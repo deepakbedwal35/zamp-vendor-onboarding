@@ -1,3 +1,4 @@
+// Shared JSDoc domain typedefs and DOC_TYPES constant (used across backend/rules, backend/api, frontend).
 /**
  * @typedef {'pass' | 'warn' | 'fail'} CheckResult
  * @typedef {'info' | 'fixable' | 'critical'} Severity

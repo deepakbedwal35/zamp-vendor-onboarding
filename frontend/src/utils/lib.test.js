@@ -1,3 +1,4 @@
+// Unit tests for pure frontend display, polling, and stage helpers (run by Vitest).
 import { describe, expect, it } from 'vitest';
 import { buildApplicationData } from '../services/applications.js';
 import { ApiError, fieldErrors, toApiError } from '../services/client.js';

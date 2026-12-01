@@ -1,3 +1,4 @@
+// Cross-field rules: GSTIN-PAN match, GSTIN state-address match, PAN entity type (used by runner.js).
 import { fail, pass } from './check.js';
 import { STATE_CODES, stateNameForCode } from './gstin.js';
 import { maskPan } from './mask.js';

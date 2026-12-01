@@ -1,3 +1,4 @@
+// Form cleaning and stage-level rule runners for completeness, format, and cross-checks (used by api).
 import { fail, pass } from './check.js';
 import { checkGstinPanMatch, checkGstinStateMatchesAddress, checkPanEntityType } from './cross.js';
 import {

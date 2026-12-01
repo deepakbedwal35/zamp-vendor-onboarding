@@ -1,3 +1,4 @@
+// Name normalisation, AI judgment-to-check mapping, and homoglyph detection (used by documents.js, runner.js, pipeline).
 import { fail, pass, warn } from './check.js';
 
 /**

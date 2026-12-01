@@ -1,3 +1,4 @@
+// Integration tests for static web serving and Express 4xx pass-through (run by Vitest).
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';

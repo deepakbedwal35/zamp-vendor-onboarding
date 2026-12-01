@@ -1,3 +1,4 @@
+// HTTP client for the Python AI service with Zod response validation (used by server.js, worker.js, pipeline).
 import { z } from 'zod';
 
 /**

@@ -1,3 +1,4 @@
+// Integration tests for role-based access control, masking, and upload validation (run by Vitest).
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { closeTemplate, login, makeTestApp, newMerchant, REVIEWER, submit } from './test/harness.js';
 import { FORMS, pdf } from './test/scenarios.js';

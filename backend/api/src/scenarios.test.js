@@ -1,3 +1,4 @@
+// Integration tests for onboarding scenarios H and E1-E5, safety checks, and overrides (run by Vitest).
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { closeTemplate, ADMIN, login, makeTestApp, newMerchant, REVIEWER, submit } from './test/harness.js';
 import { FORMS } from './test/scenarios.js';

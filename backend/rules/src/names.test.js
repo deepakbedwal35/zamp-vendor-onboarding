@@ -1,3 +1,4 @@
+// Unit tests for name normalisation, AI judgment mapping, and homoglyphs (run by Vitest).
 import { describe, expect, it } from 'vitest';
 import { checkHomoglyphs, nameJudgmentToCheck, namesMatch, normaliseName, scriptsUsed } from './names.js';
 

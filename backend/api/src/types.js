@@ -1,3 +1,4 @@
+// Shared JSDoc domain typedefs for the API and worker (used across backend/api/src).
 /**
  * @typedef {import('@onboard/rules').ActionItem} ActionItem
  * @typedef {import('@onboard/rules').DocType} DocType

@@ -1,3 +1,4 @@
+// GSTIN mod-36 check-digit math and state code lookup table (used by format.js, cross.js, documents.js).
 const CHARSET = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
 /**

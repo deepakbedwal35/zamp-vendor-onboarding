@@ -1,3 +1,4 @@
+// Unit tests for cross-field rules (run by Vitest).
 import { describe, expect, it } from 'vitest';
 import { checkGstinPanMatch, checkGstinStateMatchesAddress, checkPanEntityType } from './cross.js';
 

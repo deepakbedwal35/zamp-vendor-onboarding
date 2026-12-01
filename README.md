@@ -13,8 +13,8 @@
 |---|---|---|---|
 | Setup (first 30 min) | ✅ Done | — | This README, [AGENTS.md](AGENTS.md) (rules for AI assistants), [.env.example](.env.example), [project plan](docs/project-plan.md) |
 | **1. Discover & Frame** | ✅ Done | [`stage1-complete`](https://github.com/shubham-alyan24/HCL_HACKATHON/tree/stage1-complete) | [Problem framing](docs/01-problem-framing.md) (3 candidates, evidence labels, selection, parked problems) · [Research notes](docs/research-notes.md) (10 sources) · [Current journey diagram](docs/diagrams/01-current-journey.png) · [Presentation outline](docs/presentation-outline.md) |
-| **2. Design** | ✅ Done | [`stage2-complete`](https://github.com/shubham-alyan24/HCL_HACKATHON/tree/stage2-complete) | [Design document](docs/02-design.md) (alternatives, journey, architecture, decisions, test approach) · [AI design note](docs/ai-design.md) · [Full spec](docs/spec.md) · [Target journey](docs/diagrams/02-target-journey.png) and [architecture](docs/diagrams/03-architecture.png) diagrams · [Prompts](services/ai/app/prompts/) · [Name-pair evaluation data](eval/datasets/name_pairs.csv) |
-| **3. Build** | ✅ Done | — | [`packages/rules`](packages/rules/src) (81 tests); the API with login, review routes and the 8-stage [pipeline](apps/api/src/pipeline/pipeline.ts) run by **queue workers** on **PostgreSQL** (42 tests); the [AI service](services/ai/) with Groq, Gemini fallback and mock mode (73 tests); the [web app](apps/web/) for merchants, reviewers and admins (11 tests); [Docker Compose](docker-compose.yml); [deployment](render.yaml) through GitHub Actions. **Live:** https://onboardcheck-2hmd.onrender.com |
+| **2. Design** | ✅ Done | [`stage2-complete`](https://github.com/shubham-alyan24/HCL_HACKATHON/tree/stage2-complete) | [Design document](docs/02-design.md) (alternatives, journey, architecture, decisions, test approach) · [AI design note](docs/ai-design.md) · [Full spec](docs/spec.md) · [Project structure](docs/project-structure.md) · [Target journey](docs/diagrams/02-target-journey.png) and [architecture](docs/diagrams/03-architecture.png) diagrams · [Prompts](backend/ai-service/app/prompts/) · [Name-pair evaluation data](eval/datasets/name_pairs.csv) |
+| **3. Build** | ✅ Done | — | [`backend/rules`](backend/rules/src) (81 tests); the API with login, review routes and the 8-stage [pipeline](backend/api/src/pipeline/runPipeline.js) run by **queue workers** on **PostgreSQL** (42 tests); the [AI service](backend/ai-service/) with Groq, Gemini fallback and mock mode (73 tests); the [web app](frontend/) for merchants, reviewers and admins (11 tests); [Docker Compose](docker-compose.yml); [deployment](render.yaml) through GitHub Actions. **Live:** https://onboardcheck-2hmd.onrender.com |
 | **4. Test & Learn** | ✅ Done | — | [Test plan and results](docs/test-summary.md) (every scenario in 4 environments, including live models and the live deployment; what testing found and fixed) · [AI evaluation results](eval/results/latest.md) |
 | **5. Present** | ⏳ Now | `hackathon-final` | [Presentation outline](docs/presentation-outline.md), [live demo](https://onboardcheck-2hmd.onrender.com) |
 
@@ -58,7 +58,7 @@ Design: [docs/02-design.md](docs/02-design.md) · Full specification: [docs/spec
 | User interface | React + TypeScript + Vite, Tailwind CSS | Fast to build, works on phones and laptops |
 | Service / API | Node.js + Express (TypeScript) | Accepts applications and queues them; reviewer actions |
 | Queue workers | Same codebase (`npm run worker`) | Run the 8-stage pipeline; add more to handle more load |
-| Business rules | `packages/rules`: pure TypeScript functions | Deterministic, unit-tested; shared by the API and the browser |
+| Business rules | `backend/rules`: pure JavaScript functions | Deterministic, unit-tested; shared by the API and the browser |
 | Data store | PostgreSQL 17 with plain SQL migrations; also holds the PDFs and the job queue | Shared by every API and worker copy, so the system scales out (decision D13) |
 | AI component | Python FastAPI service calling Groq, with Gemini as fallback and a mock mode | Isolated: no database access, holds the only AI keys |
 | Tests | Vitest, Supertest, PGlite (real Postgres in-process), pytest | No database server needed for tests or CI |
@@ -73,7 +73,7 @@ cp .env.example .env                      # set AI_INTERNAL_TOKEN (any long rand
 docker compose up -d db                   # PostgreSQL 17 on localhost:5433 (port 5433 avoids clashing with a local Postgres)
 npm install                               # installs web, API and rules packages
 npm run dev                               # API on :4000 (with a built-in queue worker) + web app on :5173
-cd services/ai && uv sync && uv run uvicorn app.main:app --reload --port 8000
+cd backend/ai-service && uv sync && uv run uvicorn app.main:app --reload --port 8000
 ```
 
 **Scaling demo:** run the API without its built-in worker, start 3 separate workers, then submit 30 applications at once.
@@ -93,7 +93,7 @@ Measured on a laptop with the mock AI: 30 simultaneous applications were accepte
 ```bash
 npm test                                  # rules + API (Vitest; the API tests use PGlite, so no database server is needed)
 npm run lint && npm run typecheck
-cd services/ai && uv run pytest           # AI service (mock provider, no key needed)
+cd backend/ai-service && uv run pytest           # AI service (mock provider, no key needed)
 ```
 
 CI runs all of these on every push (`.github/workflows/ci.yml`), then starts the full stack in Docker with 2 workers and runs every scenario and a burst against it. The test approach and the scenarios that cover the core flow and out-of-path cases are in [docs/02-design.md](docs/02-design.md) §10. The test plan and results: [docs/test-summary.md](docs/test-summary.md).
@@ -163,7 +163,7 @@ The full note is [docs/ai-design.md](docs/ai-design.md).
 |---|---|
 | **Model / service** | Groq, `openai/gpt-oss-120b`, temperature 0, JSON-schema output. Gemini `gemini-3.5-flash-lite` answers if Groq is rate-limited. A mock provider is used for tests and CI. |
 | **What AI does** | Reads fields from documents, judges ambiguous name pairs, drafts merchant messages. **It never sets a status.** |
-| **Prompts and context** | Versioned prompt files in [`services/ai/app/prompts/`](services/ai/app/prompts/). Each task gets only the fields it needs; the extractor never sees the form values. |
+| **Prompts and context** | Versioned prompt files in [`backend/ai-service/app/prompts/`](backend/ai-service/app/prompts/). Each task gets only the fields it needs; the extractor never sees the form values. |
 | **Guardrails** | Document text is treated as untrusted data. Hidden text is detected by code. Schema checks with 1 retry. Confidence thresholds (0.7 / 0.8). A code verifier checks drafted messages. A human confirms AI-assisted approvals and all rejections. |
 | **Evaluation** | Field accuracy, name-judgment false-match rate (target 0) and per-slice fairness, injection resistance: [`eval/`](eval/). **Live results** ([`eval/results/latest.md`](eval/results/latest.md)): extraction **100%** of fields (target ≥ 95%, met); prompt injection changed **0** fields (met); name judgment made **3 false matches** (target 0, **not met**): the model was over-confident on pairs labelled "unsure" (initials, honorifics, prefixes). That's why every AI-assisted approval waits for a human, and raising the 0.8 threshold or adding examples to the prompt is the next step. Free-tier rate limits hit both models late in the run (10 of 49 calls failed); those cases go to manual review, never to approval. |
 | **Known failure modes** | Transliterated names, initials, trade vs legal names, similar-but-different businesses (see the note, §9) |

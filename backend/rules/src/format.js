@@ -1,3 +1,4 @@
+// Regex and checksum format checks for GSTIN, PAN, IFSC, bank account, and PIN (used by runner.js).
 import { fail, pass } from './check.js';
 import { hasValidGstinChecksum, isKnownStateCode } from './gstin.js';
 import { maskAccount, maskGstin, maskPan } from './mask.js';

@@ -1,3 +1,4 @@
+// Unit tests for format checks (run by Vitest).
 import { describe, expect, it } from 'vitest';
 import {
   checkBankAccountFormat,
