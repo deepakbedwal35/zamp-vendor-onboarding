@@ -1,9 +1,9 @@
 # 02 — Design (Stage 2)
 
-> **Team DeadLock · Stage 2 output.** When final: commit with the diagrams in `docs/diagrams/`, tag `stage2-complete`, push the tag, and send the commit link to the organisers.
+> **Deepak · Stage 2 output.** When final: commit with the diagrams in `docs/diagrams/`, tag `stage2-complete`, push the tag, and send the commit link to the organisers.
 > This document is the concise design. The full build specification is [`spec.md`](spec.md), and the detailed AI design note is [`ai-design.md`](ai-design.md).
 
-## 1. Our response in one paragraph
+## 1. My response in one paragraph
 
 **OnboardCheck** takes a merchant's application (form fields, a GST certificate and a bank proof PDF) and returns **APPROVED**, **PENDING** or **REJECTED** within seconds, with every check visible to the reviewer. **Fixed rules make every decision.** AI is used for only three narrow jobs:
 
@@ -13,7 +13,7 @@
 
 **A human reviewer confirms** every rejection and every approval that relied on AI. Clean applications are approved straight away, and merchants with fixable mistakes get an instant checklist instead of an email loop.
 
-## 2. Alternatives we considered
+## 2. Alternatives I considered
 
 | Option | What it is | Pros | Cons | Decision |
 |---|---|---|---|---|
@@ -21,7 +21,7 @@
 | **B. Rules + traditional text recognition** | Fixed patterns read fields from PDFs | Deterministic, explainable | Breaks when bank and certificate layouts vary; can't judge name variants | Partly adopted: rules for every check, but not for reading documents |
 | **C. AI decides everything** | A model reads the application and approves or rejects | Fast to build, impressive demo | Not accountable or explainable; open to prompt injection; bias risk | Rejected: unsafe for a regulated decision |
 | **D. AI help assistant** (parked candidate B) | A chatbot answers "what do I need?" | Helps merchants before they apply | Risk of wrong policy answers; doesn't verify anything | Parked: see the problem framing |
-| **E. Our mix (chosen)** | Rules decide; AI reads documents and judges names; humans confirm | Accurate, explainable, safe; AI used only where rules can't cope | More moving parts than A or B | **Chosen** |
+| **E. My mix (chosen)** | Rules decide; AI reads documents and judges names; humans confirm | Accurate, explainable, safe; AI used only where rules can't cope | More moving parts than A or B | **Chosen** |
 
 ## 3. Target journey
 
@@ -91,8 +91,8 @@ Every part except the database keeps no state of its own, so each one scales by 
 | UI | React, TypeScript, Vite, Tailwind | Fast to build; works on phones and laptops; types shared with the API | Plain HTML (too slow to make responsive and interactive) |
 | API | Node.js, Express 5, TypeScript, `zod` | Simple and well known; strict input validation | NestJS (too much structure for 4 hours) |
 | Rules | A pure TypeScript package | Testable without servers; reusable in the browser | Rules inside route handlers (hard to test, can't reuse) |
-| Data | PostgreSQL 17 (`pg`), plain SQL migrations; PGlite (Postgres in WebAssembly) for tests | Shared by every API and worker copy, so the system scales out; every query readable; tests need no server (see D13) | SQLite (one file on one machine, our Stage 3 start, D11); an ORM (hides the SQL we need to explain) |
-| Queue | A `jobs` table in Postgres, claimed with `FOR UPDATE SKIP LOCKED` | No extra service. A job is written in the same transaction as its run, so neither can exist without the other (see D13) | Redis + BullMQ (one more service to run and secure, for no gain at our scale) |
+| Data | PostgreSQL 17 (`pg`), plain SQL migrations; PGlite (Postgres in WebAssembly) for tests | Shared by every API and worker copy, so the system scales out; every query readable; tests need no server (see D13) | SQLite (one file on one machine, my Stage 3 start, D11); an ORM (hides the SQL I need to explain) |
+| Queue | A `jobs` table in Postgres, claimed with `FOR UPDATE SKIP LOCKED` | No extra service. A job is written in the same transaction as its run, so neither can exist without the other (see D13) | Redis + BullMQ (one more service to run and secure, for no gain at this scale) |
 | AI service | Python, FastAPI, Pydantic, PyMuPDF | Best PDF tooling; Pydantic enforces the output schema | AI calls inside Express (mixes the key and untrusted input into the core service) |
 | Model | Groq, `openai/gpt-oss-120b`; Gemini `gemini-3.5-flash-lite` as fallback | Fast, supports structured JSON output, free tier. The fallback keeps a burst of applications out of manual review when Groq rate-limits (see D14). | A fine-tuned model (no time or data) |
 | Tests | Vitest, Supertest, pytest | Already running in CI | — |
@@ -131,7 +131,7 @@ A merchant asking for another merchant's run gets **404**, so the API doesn't re
 
 ## 8. AI design (summary; full note in [`ai-design.md`](ai-design.md))
 
-| Question | Our answer |
+| Question | Answer |
 |---|---|
 | **Role** | Read fields from documents; judge ambiguous name pairs; draft merchant messages |
 | **Decides vs recommends** | AI **only recommends.** Rules set the status. A human confirms AI-assisted approvals and all rejections. |
@@ -150,7 +150,7 @@ A merchant asking for another merchant's run gets **404**, so the API doesn't re
 | Input | `zod` validation on every request body. Uploads: PDF only (checked by file signature), ≤5 MB, 2 files. Filenames cleaned. |
 | Secrets | Only in `.env` or the hosting settings. CI needs none. The AI key exists only in the AI service. |
 | Sessions | bcrypt password hashes; httpOnly, SameSite cookie |
-| Merchant view | **Fraud signals and risk levels are never shown to merchants**, so we don't teach fraudsters which check caught them |
+| Merchant view | **Fraud signals and risk levels are never shown to merchants**, so the system doesn't teach fraudsters which check caught them |
 | Audit | Every confirm, override, send and AI toggle is recorded |
 | Concurrency | Confirm, send and sign-up are single conditional updates or unique constraints, so two reviewers clicking at once can't both confirm, and a message is sent only if its text is exactly what was checked |
 | Database | Parameterised queries only. The local Postgres listens on this machine only. Credentials come from `DATABASE_URL`, which production must set explicitly. |
@@ -182,7 +182,7 @@ A merchant asking for another merchant's run gets **404**, so the API doesn't re
 
 **The four AI test types the brief requires:**
 
-| Required test | Our case |
+| Required test | Test case |
 |---|---|
 | Incorrect output | The AI misreads a GSTIN → the rule mismatch catches it |
 | Unsafe output | A draft promises approval → blocked → template fallback |
@@ -204,9 +204,9 @@ A merchant asking for another merchant's run gets **404**, so the API doesn't re
 | D8 | Separate, stateless AI service | Isolates the key and untrusted documents from the core system |
 | D9 | GST-registered merchants only (for now) | Research showed registration isn't universal (S4); a PAN-only path is a next step |
 | D10 | Mock AI in tests and CI | Tests are repeatable and need no secrets |
-| D11 | *(Stage 3, **superseded by D13**)* SQLite via Node's built-in `node:sqlite` with plain SQL migrations, instead of Drizzle ORM with `better-sqlite3` | `better-sqlite3` needs a native build that can fail on Windows machines and in CI. Plain SQL is easier for the whole team to read and explain. Kept: plain SQL migrations. Replaced: SQLite itself. |
+| D11 | *(Stage 3, **superseded by D13**)* SQLite via Node's built-in `node:sqlite` with plain SQL migrations, instead of Drizzle ORM with `better-sqlite3` | `better-sqlite3` needs a native build that can fail on Windows machines and in CI. Plain SQL is easier to read and explain. Kept: plain SQL migrations. Replaced: SQLite itself. |
 | D12 | *(Stage 3)* The message verifier runs in the API (`packages/rules`), not in the AI service | One place for all safety rules, already unit-tested. It works even when the AI is switched off, because the template fallback lives next to it. |
-| D13 | *(Stage 3)* PostgreSQL for data, files and the **job queue**; workers run the pipeline. **Redis is not used.** | We were asked to make the system scalable. SQLite is one file on one machine, the pipeline ran inside the API, and PDFs were on local disk: none of that works with a second server. Postgres fixes all three. A queue table with `SKIP LOCKED` gives the same guarantees as a Redis queue for our volume, with one less service to run, secure and pay for. And because a job is written in the same transaction as its run, a crash can't lose an application. Redis would be added later for caching or rate limiting if traffic needed it. |
+| D13 | *(Stage 3)* PostgreSQL for data, files and the **job queue**; workers run the pipeline. **Redis is not used.** | Added to make the system scalable. SQLite is one file on one machine, the pipeline ran inside the API, and PDFs were on local disk: none of that works with a second server. Postgres fixes all three. A queue table with `SKIP LOCKED` gives the same guarantees as a Redis queue for this volume, with one less service to run, secure and pay for. And because a job is written in the same transaction as its run, a crash can't lose an application. Redis would be added later for caching or rate limiting if traffic needed it. |
 | D14 | *(Stage 3)* Gemini answers when Groq fails fast (rate limit, server error, bad JSON twice), but **not** after a Groq timeout | The free Groq tier rate-limits under load. Without a fallback, a burst of applications would all go to manual review. A timeout has already used the time budget, so it goes to manual review as before. Both models use the same prompts and schema checks, and the rules still decide. |
 | D15 | *(Stage 3)* Deploy with a Render Blueprint, triggered by GitHub Actions **only after CI passes**, deploying the exact commit CI tested. The API serves the built web app. | Nothing reaches the demo without passing lint, tests, and the full Docker stack with 2 workers. One address for the site and the API means the httpOnly session cookie needs no CORS. Secrets are typed into Render or generated there, never committed. Free plans have no background workers, so the API runs the queue worker in-process. Moving to separate workers is a configuration change. |
 

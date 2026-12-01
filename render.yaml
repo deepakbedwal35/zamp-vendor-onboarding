@@ -18,7 +18,7 @@ databases:
     region: singapore
     databaseName: onboardcheck
     user: onboard
-    ipAllowList: [] # no access from outside Render: only our services can connect
+    ipAllowList: [] # no access from outside Render: only internal services can connect
 
 services:
   # The API, the built web app and a queue worker in one service: free plans have no background workers.
@@ -44,7 +44,7 @@ services:
       - key: RUN_WORKER
         value: "true"
       - key: WORKER_CONCURRENCY
-        value: "2" # fewer parallel AI calls keeps us under Groq's free rate limit; Gemini covers the rest
+        value: "2" # fewer parallel AI calls keeps the worker under Groq's free rate limit; Gemini covers the rest
       - key: JWT_SECRET
         generateValue: true
       - key: AI_SERVICE_URL

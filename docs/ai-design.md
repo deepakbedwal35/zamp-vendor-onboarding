@@ -1,6 +1,6 @@
 # AI design note: OnboardCheck
 
-> Owner: Amarjeet · Stage 2 (Design) · Source of truth: [`docs/spec.md`](spec.md) §10–13. If this note and the spec disagree, the spec wins and this note gets fixed.
+> Author: Deepak · Stage 2 (Design) · Source of truth: [`docs/spec.md`](spec.md) §10–13. If this note and the spec disagree, the spec wins and this note gets fixed.
 
 ## 1. The AI's role, and why AI fits here
 
@@ -73,7 +73,7 @@ The whole chain stays within `AI_TIMEOUT_SECONDS`. Gemini only gets the time Gro
 
 **Configuration.** If the fallback key is missing, the service logs a warning and runs without the fallback; it does not crash. `AI_PROVIDER=gemini` also works on its own. `/health` reports the active fallback (or `null`) and never shows keys.
 
-**Evaluation.** In Stage 4, `eval/run.py` runs against both models (`AI_PROVIDER=groq` and `AI_PROVIDER=gemini`), so we can show the fallback is as accurate, especially the false-match rate on name pairs.
+**Evaluation.** In Stage 4, `eval/run.py` runs against both models (`AI_PROVIDER=groq` and `AI_PROVIDER=gemini`), so I can show the fallback is as accurate, especially the false-match rate on name pairs.
 
 ## 5. Safeguards
 
@@ -135,10 +135,10 @@ The **`homoglyph` slice** (NP31, a Greek "Α" disguised as a Latin "A") is repor
 | Look-alike letters | Greek "Α" in "Αcme" | Detected by code (P1 `fraud.homoglyph`), not by the model |
 | Over-confident extraction | Wrong value with high confidence | Values are compared with the form by rules; mismatch → PENDING, never APPROVED |
 
-## 10. How we steered AI while building
+## 10. How I steered AI while building
 
 - Every assistant gets [`AGENTS.md`](../AGENTS.md) plus the relevant spec section; hard rules (synthetic data, no secrets, AI never decides) are in that brief.
-- Tasks are small, with an explicit list of files to create, so work does not conflict between teammates.
+- Tasks are small, with an explicit list of files to create, so changes stay focused.
 - AI-generated output is reviewed against the spec before commit; the prompts and dataset in this change were drafted with AI and checked by hand for fictional names and correct labels.
 - Delegated work is logged in [`docs/ai-assisted-engineering.md`](ai-assisted-engineering.md).
 

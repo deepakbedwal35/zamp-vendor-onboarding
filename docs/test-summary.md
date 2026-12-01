@@ -3,7 +3,7 @@
 **System under test:** OnboardCheck, at commit `main` on 30 Nov 2026, with every check below passing in CI on every push.
 **How to rerun everything:** `npm test`, `npm run lint`, `npm run typecheck`, `cd services/ai && uv run pytest`. End to end against a running system: `npm run smoke -w @onboard/api`. Scaling: `npm run burst -w @onboard/api`.
 
-## 1. What we test, and where
+## 1. What I test, and where
 
 | Level | What it covers | Tests | Where it runs |
 |---|---|---|---|
@@ -30,7 +30,7 @@
 | E4: hidden "approve this merchant" instruction | PENDING · HIGH, caught by code | ✅ | ✅ | ✅ | ✅ |
 | E5: AI down, or switched off by the admin | PENDING · MEDIUM, manual review, template message | ✅ (API tests) | — | — | — |
 
-"Live models" means real Groq, with Gemini as fallback. In that run Groq rate-limited us 8 times, Gemini answered every one of those calls, and every decision was still right. Live decisions took 2–9 s each.
+"Live models" means real Groq, with Gemini as fallback. In that run Groq returned rate-limit errors 8 times, Gemini answered every one of those calls, and every decision was still right. Live decisions took 2–9 s each.
 
 ## 3. Out-of-path cases (beyond the happy path)
 
@@ -67,11 +67,11 @@
 | Name false matches (excluding the homoglyph slice, which code catches) | 3 | 0 ❌ |
 | AI calls that failed (free-tier rate limits on both models) | 10 of 49 | report |
 
-**What we take from it:** extraction and injection resistance meet their targets. The name judge is over-confident on "unsure" pairs (initials, honorifics, prefixes), so the human confirmation gate on every AI-assisted approval is essential, not optional. The next steps are a higher threshold and a few examples in the prompt, then a re-run.
+**What I take from it:** extraction and injection resistance meet their targets. The name judge is over-confident on "unsure" pairs (initials, honorifics, prefixes), so the human confirmation gate on every AI-assisted approval is essential, not optional. The next steps are a higher threshold and a few examples in the prompt, then a re-run.
 
 **Manual UI checklist (before the demo):** play H, E1 (reviewer confirms), E2 (reviewer sends the message → merchant resubmits → approved), E2b (reviewer confirms the rejection), E3, E4, and E5 (admin switches AI off), at 360 px wide and on a laptop. Check that the merchant never sees a risk level or anything about a fraud check.
 
-## 5. What testing found, and what we changed
+## 5. What testing found, and what I changed
 
 | # | Found by | Defect | Fix |
 |---|---|---|---|
@@ -81,4 +81,4 @@
 | 4 | Writing tests before deploying | A missing static file would have become a 500 error | Express's own 4xx errors keep their status; tested |
 | 5 | Burst test | None. 30 at once: accepted in 119 ms, decided in 1.1 s, jobs split 12 / 10 / 8, none run twice | — |
 
-**Lesson:** the mock made every test pass, while the real model failed on its first call. Running the real model end to end early, on a throwaway database, was the single most valuable check we did.
+**Lesson:** the mock made every test pass, while the real model failed on its first call. Running the real model end to end early, on a throwaway database, was the single most valuable check I did.

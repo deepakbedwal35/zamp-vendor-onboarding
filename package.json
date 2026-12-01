@@ -1,5 +1,6 @@
 {
   "name": "onboardcheck",
+  "author": "Deepak",
   "private": true,
   "type": "module",
   "workspaces": [

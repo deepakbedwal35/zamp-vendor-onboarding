@@ -26,7 +26,7 @@ def test_extract_prompt_shows_the_nested_fields_for_both_document_types():
 
 
 def test_notes_for_humans_are_not_sent_to_the_model():
-    # The section's prose ("added to the API response by code") is for us, not the model.
+    # The section's prose ("added to the API response by code") is for the developer, not the model.
     assert "by code" not in load_prompt("extract").system.split("Output shape (exact)")[1]
 
 

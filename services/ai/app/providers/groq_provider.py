@@ -20,7 +20,7 @@ class GroqProvider(LiveProvider):
             raise AIUnavailable("GROQ_API_KEY is not set.", "no_key")
         self.model = settings.groq_text_model
         self.timeout = settings.ai_timeout_seconds
-        # max_retries=0: we control retries ourselves so the time budget holds.
+        # max_retries=0: control retries directly so the time budget holds.
         self.client = client or groq.Groq(api_key=settings.groq_api_key, max_retries=0)
 
     def _send(self, prompt: Prompt, user: str, remaining: float) -> tuple[str, int, int]:

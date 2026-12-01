@@ -1,6 +1,6 @@
 # OnboardCheck: merchant onboarding checks
 
-**Team DeadLock · HCL Hackathon (Customer Onboarding)**
+**Author: Deepak · HCL Hackathon (Customer Onboarding)**
 
 **Live demo:** https://onboardcheck-2hmd.onrender.com (synthetic data only; free hosting sleeps when idle, so the first load can take a minute)
 
@@ -11,30 +11,22 @@
 
 | Stage | Status | Tag | What it delivered |
 |---|---|---|---|
-| Setup (first 30 min) | ✅ Done | — | This README, [AGENTS.md](AGENTS.md) (rules for AI assistants), [.env.example](.env.example), [team plan](docs/team-plan.md) |
+| Setup (first 30 min) | ✅ Done | — | This README, [AGENTS.md](AGENTS.md) (rules for AI assistants), [.env.example](.env.example), [project plan](docs/project-plan.md) |
 | **1. Discover & Frame** | ✅ Done | [`stage1-complete`](https://github.com/shubham-alyan24/HCL_HACKATHON/tree/stage1-complete) | [Problem framing](docs/01-problem-framing.md) (3 candidates, evidence labels, selection, parked problems) · [Research notes](docs/research-notes.md) (10 sources) · [Current journey diagram](docs/diagrams/01-current-journey.png) · [Presentation outline](docs/presentation-outline.md) |
 | **2. Design** | ✅ Done | [`stage2-complete`](https://github.com/shubham-alyan24/HCL_HACKATHON/tree/stage2-complete) | [Design document](docs/02-design.md) (alternatives, journey, architecture, decisions, test approach) · [AI design note](docs/ai-design.md) · [Full spec](docs/spec.md) · [Target journey](docs/diagrams/02-target-journey.png) and [architecture](docs/diagrams/03-architecture.png) diagrams · [Prompts](services/ai/app/prompts/) · [Name-pair evaluation data](eval/datasets/name_pairs.csv) |
 | **3. Build** | ✅ Done | — | [`packages/rules`](packages/rules/src) (81 tests); the API with login, review routes and the 8-stage [pipeline](apps/api/src/pipeline/pipeline.ts) run by **queue workers** on **PostgreSQL** (42 tests); the [AI service](services/ai/) with Groq, Gemini fallback and mock mode (73 tests); the [web app](apps/web/) for merchants, reviewers and admins (11 tests); [Docker Compose](docker-compose.yml); [deployment](render.yaml) through GitHub Actions. **Live:** https://onboardcheck-2hmd.onrender.com |
 | **4. Test & Learn** | ✅ Done | — | [Test plan and results](docs/test-summary.md) (every scenario in 4 environments, including live models and the live deployment; what testing found and fixed) · [AI evaluation results](eval/results/latest.md) |
 | **5. Present** | ⏳ Now | `hackathon-final` | [Presentation outline](docs/presentation-outline.md), [live demo](https://onboardcheck-2hmd.onrender.com) |
 
-## Team
+## Author
 
-**Team name:** DeadLock
+**Deepak** ([deepakbedwal35](https://github.com/deepakbedwal35))
 
-| Member | GitHub account | Main responsibility |
-|---|---|---|
-| Shubham Alyan | [shubham-alyan24](https://github.com/shubham-alyan24) | Lead: problem framing, design, rules, API, web app, CI/CD |
-| Amarjeet | [Amarjeet0538](https://github.com/Amarjeet0538) | AI component: AI design note, prompts, AI service, evaluation |
-| Guruveer Singh | [GuruveerSingh85](https://github.com/GuruveerSingh85) | Final README |
-| Himanshu | [himanshuthukran4170-oss](https://github.com/himanshuthukran4170-oss) | Team member |
-| Deepak Kumar | [deepakbedwal35](https://github.com/deepakbedwal35) | Team member |
-
-Who does what at each stage: [docs/team-plan.md](docs/team-plan.md).
+Project plan and milestones: [docs/project-plan.md](docs/project-plan.md).
 
 ## Selected problem
 
-**Sector (our assumption):** Payvora, a fictional payments provider whose customers are small merchants, mostly sole proprietors.
+**Sector (assumed):** Payvora, a fictional payments provider whose customers are small merchants, mostly sole proprietors.
 
 > Payvora's onboarding reviewers find incomplete or inconsistent merchant applications by hand, and late. This delays activation for genuine merchants, and lets subtle mismatches slip through, such as payouts to an account the merchant doesn't own.
 
@@ -42,10 +34,10 @@ Payment aggregators in India must do due diligence on the merchants they onboard
 
 ## Parked candidate problems
 
-| Candidate | Why we parked it | What we would do next |
+| Candidate | Why I parked it | What I would do next |
 |---|---|---|
 | Merchants don't know what they need before they start | Drop-off can't be measured credibly with synthetic data, and an AI help assistant risks confident but wrong policy answers | Measure where merchants drop out, then build an assistant that answers only from the policy text, with its quotes checked by code |
-| Chasing merchants by hand, with unclear requests | Mostly a consequence of the selected problem; its core is folded into our solution (an instant checklist plus a verified message) | Automatic reminders and response-time tracking |
+| Chasing merchants by hand, with unclear requests | Mostly a consequence of the selected problem; its core is folded into my solution (an instant checklist plus a verified message) | Automatic reminders and response-time tracking |
 
 ## Solution summary
 
@@ -145,7 +137,7 @@ Free services sleep when idle, so open the site a minute before presenting. Queu
 Each assumption is labelled with its evidence in [docs/01-problem-framing.md](docs/01-problem-framing.md) and [docs/02-design.md](docs/02-design.md) §12.
 
 - **Sector:** Payvora is a fictional payments provider; its customers are small merchants, mostly sole proprietors.
-- **In scope:** GST-registered merchants only. Our research showed registration is only mandatory above a turnover threshold, so this is a scoping choice.
+- **In scope:** GST-registered merchants only. My research showed registration is only mandatory above a turnover threshold, so this is a scoping choice.
 - **Checks:** GSTIN, PAN and IFSC structure rules are researched from official sources. The GSTIN check-digit algorithm and "payouts must go to the merchant's own account" are assumptions.
 - **Simulated:** real GST registry and bank-account verification are simulated with format, check-digit and cross-field rules.
 - **Documents:** PDFs with selectable text in P0; scanned PDFs in P1.
@@ -154,7 +146,7 @@ Each assumption is labelled with its evidence in [docs/01-problem-framing.md](do
 ## Known limitations
 
 - **Registry and bank checks are simulated** with format, check-digit and cross-field rules. There are no real GST or bank lookups.
-- **GST-registered merchants only.** Registration isn't universal (our research, source S4); a PAN-only path is a next step.
+- **GST-registered merchants only.** Registration isn't universal (my research, source S4); a PAN-only path is a next step.
 - **Scanned PDFs aren't read yet.** They get low confidence and go to manual review (the vision model is P1).
 - **The name judge** can struggle with transliterations, initials, and trade versus legal names. That's why a human confirms every AI-assisted approval.
 - **Small evaluation set:** 31 labelled name pairs and 6 document scenarios, all synthetic. Good for catching regressions; too small for strong accuracy claims.
@@ -176,12 +168,12 @@ The full note is [docs/ai-design.md](docs/ai-design.md).
 | **Evaluation** | Field accuracy, name-judgment false-match rate (target 0) and per-slice fairness, injection resistance: [`eval/`](eval/). **Live results** ([`eval/results/latest.md`](eval/results/latest.md)): extraction **100%** of fields (target ≥ 95%, met); prompt injection changed **0** fields (met); name judgment made **3 false matches** (target 0, **not met**): the model was over-confident on pairs labelled "unsure" (initials, honorifics, prefixes). That's why every AI-assisted approval waits for a human, and raising the 0.8 threshold or adding examples to the prompt is the next step. Free-tier rate limits hit both models late in the run (10 of 49 calls failed); those cases go to manual review, never to approval. |
 | **Known failure modes** | Transliterated names, initials, trade vs legal names, similar-but-different businesses (see the note, §9) |
 
-## How we used AI to build this
+## How I used AI to build this
 
-We work with AI coding assistants deliberately:
+I work with AI coding assistants deliberately:
 
-- [AGENTS.md](AGENTS.md) holds the shared rules and context we give any AI assistant working in this repo.
-- [docs/ai-assisted-engineering.md](docs/ai-assisted-engineering.md) logs what we delegated, what context and limits we gave, how we checked the result, and what went wrong.
+- [AGENTS.md](AGENTS.md) holds the shared rules and context I give any AI assistant working in this repo.
+- [docs/ai-assisted-engineering.md](docs/ai-assisted-engineering.md) logs what I delegated, what context and limits I gave, how I checked the result, and what went wrong.
 
 ## Data and secrets
 

@@ -1,13 +1,13 @@
 # Working brief for AI assistants in this repo
 
-This file is the context and rule set we give to **any** AI coding assistant working on this repo. Teammates using ChatGPT, Gemini or Copilot should paste it in at the start of a session. If a rule changes, change it here so every assistant gets the same instructions.
+This file is the context and rule set I give to **any** AI coding assistant working on this repo. When starting a session in ChatGPT, Gemini, or Copilot, paste it in at the start. If a rule changes, change it here so every assistant gets the same instructions.
 
 ## Context
 
 - HCL Hackathon, "Customer Onboarding" challenge. The organisation and its customers are **fictional**.
-- We must ship a UI, a service/API layer, a data store and an AI component. Mocks are allowed if clearly labelled.
-- Assessors grade our reasoning, evidence vs assumptions, security, testing and how deliberately we used AI, not just the demo.
-- Every team member must be able to explain every important line. **Simple and explainable beats clever.**
+- I must ship a UI, a service/API layer, a data store and an AI component. Mocks are allowed if clearly labelled.
+- Assessors grade my reasoning, evidence vs assumptions, security, testing and how deliberately I used AI, not just the demo.
+- I must be able to explain every important line. **Simple and explainable beats clever.**
 
 ## Hard rules
 
@@ -33,7 +33,7 @@ This file is the context and rule set we give to **any** AI coding assistant wor
 |---|---|
 | `docs/01-problem-framing.md` | Stage 1 output (tag `stage1-complete`) |
 | `docs/02-design.md`, `docs/diagrams/` | Stage 2 output (tag `stage2-complete`) |
-| `docs/team-plan.md` | Who does what, timeline |
+| `docs/project-plan.md` | Milestones and timeline |
 | `docs/ai-assisted-engineering.md` | Log of AI-assisted building |
 | `docs/spec.md` | Full build specification: **read the relevant section before building** |
 | `docs/ai-design.md` | AI design note: role, safeguards, evaluation plan |

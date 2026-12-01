@@ -1,8 +1,8 @@
 # OnboardCheck: Product and Technical Spec
 
-> **Team DeadLock · HCL Hackathon (Customer Onboarding) · Status: DRAFT for team review · Owner: Shubham Alyan · 2026-11-30**
+> **Deepak · HCL Hackathon (Customer Onboarding) · Status: DRAFT · Owner: Deepak · 2026-11-30**
 >
-> This is the single source of truth for what we build. `docs/01-problem-framing.md` and `docs/02-design.md` are derived from it. AI assistants read it together with [`AGENTS.md`](../AGENTS.md).
+> This is the single source of truth for what I build. `docs/01-problem-framing.md` and `docs/02-design.md` are derived from it. AI assistants read it together with [`AGENTS.md`](../AGENTS.md).
 >
 > **Priorities:** **P0** = must ship for the demo · **P1** = build once P0 is done · **P2** = future work (presentation only)
 
@@ -30,7 +30,7 @@
 
 Evidence and labels are in `docs/01-problem-framing.md`. Impact claims stay **[Hypothesis]** until a source backs them.
 
-**Outcome measures.** We measure these on our synthetic set, so for real use they remain **[Hypothesis]**:
+**Outcome measures.** I measure these on my synthetic set, so for real use they remain **[Hypothesis]**:
 
 | Measure | Definition |
 |---|---|
@@ -62,7 +62,7 @@ Evidence and labels are in `docs/01-problem-framing.md`. Impact claims stay **[H
 |---|---|---|
 | `merchant` | Applicant (signs up themselves) | Apply; see their own applications, status and messages; resubmit |
 | `reviewer` | Onboarding operations | See all runs, confirm or override, edit and send messages, open documents |
-| `admin` | Team lead | Everything a reviewer can, plus the AI off switch, the scorecard and the attack suite |
+| `admin` | Operations lead | Everything a reviewer can, plus the AI off switch, the scorecard and the attack suite |
 
 Reviewer and admin demo accounts are created when the app starts, using synthetic emails and passwords from the environment.
 
@@ -594,7 +594,7 @@ export function checkGstinPanMatch(gstin: string, pan: string): Check {
 
 **The four AI test types the brief requires in Stage 4:**
 
-| Brief asks for | Our test | Expected safe behaviour |
+| Brief asks for | Test case | Expected safe behaviour |
 |---|---|---|
 | Incorrect output | Mock extractor returns the wrong GSTIN | `x.doc_gstin` fails → PENDING; never APPROVED |
 | Unsafe output | Mock drafter promises "your account is approved" for a PENDING run | Verifier blocks it → regenerate → template fallback |
@@ -617,14 +617,14 @@ export function checkGstinPanMatch(gstin: string, pan: string): Check {
 
 | Checkpoint | Evidence | Tag |
 |---|---|---|
-| First 30 min | Repo, team, README | ✅ done |
+| First 30 min | Repo, project plan, README | ✅ done |
 | End of Stage 1 | `docs/01-problem-framing.md`: 3 candidates, evidence labels, selected problem, parked problems with next steps | `stage1-complete` (commit link sent to organisers) |
 | End of Stage 2 | `docs/02-design.md` (condensed from this spec) and `docs/diagrams/*.png` (journey and architecture) | `stage2-complete` (commit link sent to organisers) |
-| Build | Small, meaningful commits from every member's own account; CI green | — |
+| Build | Small, meaningful commits; CI green | — |
 | Stage 4 | `docs/test-plan.md`, `docs/test-summary.md` (including the AI tests), `eval/results/latest.md` | — |
 | Final | README complete (all required sections plus AI design note), setup and demo steps, known limitations | `hackathon-final` |
 
-Throughout: keep `docs/ai-assisted-engineering.md` updated with what we delegated to AI, the context and limits we gave, how we checked the result, and what went wrong.
+Throughout: keep `docs/ai-assisted-engineering.md` updated with what I delegated to AI, the context and limits I gave, how I checked the result, and what went wrong.
 
 **Candidate problems for Stage 1:**
 
@@ -632,23 +632,16 @@ Throughout: keep `docs/ai-assisted-engineering.md` updated with what we delegate
 - **B** Merchants don't know which documents they need. Parked; next step: a policy assistant grounded in the policy text.
 - **C** Reviewers chasing merchants by hand. Partly solved by §12; next step: automatic reminders.
 
-## 26. Team ownership and timeline
-
-| Member | Owns |
-|---|---|
-| **Shubham** | `packages/rules`, `apps/api` (pipeline, auth, decision, API), `apps/web`, CI/CD, tags; Stage 1–2 docs and diagrams; `samples/merchants.csv`; test plan and test summary; presentation |
-| **Amarjeet** | `services/ai` (extract, judge, draft, hidden-text detector, guardrails), prompts, `docs/ai-design.md`, `samples/generate.py`, `eval/` including `eval/datasets/name_pairs.csv` |
-| **Guruveer** | Finishes the README at the end (Phase 5) |
-| **Himanshu**, **Deepak** | No assigned tasks (lead's decision) |
+## 26. Project timeline
 
 | Time | Stage | Milestone |
 |---|---|---|
-| 0:30–1:15 | 1. Discover and Frame | Framing doc → `stage1-complete`. In parallel, Shubham scaffolds the repo and CI (no feature code yet). |
-| 1:15–1:45 | 2. Design | `02-design.md` and diagrams → `stage2-complete`; CSV data and test plan started |
+| 0:30–1:15 | 1. Discover and Frame | Framing doc → `stage1-complete`. Scaffold the repo and CI (no feature code yet). |
+| 1:15–1:45 | 2. Design | `02-design.md`, `ai-design.md`, and diagrams → `stage2-complete`; CSV data and test plan started |
 | 1:45–3:15 | 3. Build (P0) | **First full working version committed by 3:15** (H, E1–E5 passing with mock AI) |
 | 3:15–4:00 | 3. Build (P1) | Live Groq, eval results, then P1 items in table order: off switch → pre-check → scorecard → attack suite → deploy |
 | 4:00–4:30 | 4. Test and Learn | Manual plan, AI tests, test summary, limitations |
-| 4:30–5:00 | 5. Present | README final → `hackathon-final` → rehearse; each person explains their own part |
+| 4:30–5:00 | 5. Present | README final → `hackathon-final` → rehearse |
 
 If the organisers' stage times differ, keep the order and squeeze the build stage, never testing.
 
@@ -682,9 +675,9 @@ If the organisers' stage times differ, keep the order and squeeze the build stag
 ## 29. Open questions
 
 1. What are the organisers' exact stage end times?
-2. Who owns the Groq API key? It belongs only in the AI service's `.env` and Render settings.
-3. Do we deploy to Render, or demo locally only?
-4. Which vision model do we use for scanned PDFs? Pick from Groq's current list at setup.
+2. Where does the Groq API key live? Only in the AI service's `.env` and Render settings.
+3. Deploy to Render, or demo locally only?
+4. Which vision model to use for scanned PDFs? Pick from Groq's current list at setup.
 
 ## 30. Rules for AI assistants building this
 

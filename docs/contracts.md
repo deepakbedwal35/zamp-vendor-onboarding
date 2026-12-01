@@ -1,8 +1,8 @@
 # Interface contracts (Stage 3)
 
-> These are the exact interfaces between the parts built in parallel. **Change one only by agreement**, and update this file in the same commit.
-> - Shubham builds the Express API, `packages/rules`, the database, queue and workers, and delivery.
-> - Amarjeet builds `services/ai`, `samples/`, `eval/` and, from the screens task onward, the web app (`apps/web`).
+> These are the exact interfaces between the API, AI service, and web app. Update this file in the same commit whenever an interface changes.
+> - `apps/api` and `packages/rules`: Express API, rules, database, queue and workers, and delivery.
+> - `services/ai`, `samples/`, `eval/`, and `apps/web`: AI service, sample data, evaluation, and web screens.
 
 ## 1. AI service HTTP API (FastAPI)
 
@@ -192,7 +192,7 @@ It returns `202 {runId}` **at once**; the checks run in the background. Errors: 
 | `under_review` | "Under review: we'll message you shortly" | Every 5 s |
 | `rejected` | The headline and the sent `message` | No |
 
-**`steps`** (added in Stage 3): each stage with `status`, `passed` and `problems: [{label, result, reason, action}]`, for fixable problems only. **Fraud-signal checks are left out of the merchant view entirely**, and the decision stage's status follows the merchant's `state` (decision D6). Any change to what merchants see goes through Shubham first.
+**`steps`** (added in Stage 3): each stage with `status`, `passed` and `problems: [{label, result, reason, action}]`, for fixable problems only. **Fraud-signal checks are left out of the merchant view entirely**, and the decision stage's status follows the merchant's `state` (decision D6).
 
 **Always show `headline` as given.** The merchant view never contains risk levels or fraud signals. The API strips them, and **the screen must not try to infer them**. `message` is `null` until a reviewer sends one. `GET /api/documents/:id/file` returns the PDF (open it in a new tab).
 
@@ -254,12 +254,11 @@ It returns `202 {runId}` **at once**; the checks run in the background. Errors: 
 
 `GET /api/admin/settings` and `PUT /api/admin/settings` with `{aiEnabled: boolean}`. This is the AI off switch: with AI off, every new run goes to manual review.
 
-## 4. Ownership (so we never edit the same file)
+## 4. Module layout
 
-| Path | Owner |
+| Path | Purpose |
 |---|---|
-| `apps/api/**`, `packages/**`, `.github/**`, Docker files, `README.md`, `docs/*` except `docs/ai-design.md` | Shubham |
-| `apps/web/**` | **Amarjeet** (from the screens task onward) |
-| `services/ai/**`, `samples/**`, `eval/**`, `docs/ai-design.md` | Amarjeet |
-| `package-lock.json` | Whoever adds an npm dependency. During the screens task only Amarjeet adds npm dependencies; Shubham adds none. |
-| `docs/contracts.md` | Both: change only by agreement |
+| `apps/api/**`, `packages/**`, Docker files, `README.md`, `docs/*` except `docs/ai-design.md` | API, rules, database, queue, workers, deployment, docs |
+| `apps/web/**` | Web app screens |
+| `services/ai/**`, `samples/**`, `eval/**`, `docs/ai-design.md` | AI service, sample data, evaluation, AI design note |
+| `docs/contracts.md` | Shared interface contracts |

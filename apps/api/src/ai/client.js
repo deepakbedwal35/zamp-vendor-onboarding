@@ -27,7 +27,7 @@ const meta = z
 
 const field = z.object({ value: z.string().nullable(), confidence: z.number().min(0).max(1) });
 
-// We validate the AI service's answers too: the API trusts nothing that crosses a network boundary.
+// Validate the AI service's answers too: the API trusts nothing that crosses a network boundary.
 const extractResponse = z.object({
   doc_type_detected: z.enum(['tax_certificate', 'bank_proof', 'other']),
   is_scanned: z.boolean(),

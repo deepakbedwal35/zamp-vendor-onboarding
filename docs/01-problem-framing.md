@@ -1,26 +1,26 @@
 # 01 — Problem framing (Stage 1)
 
-> **Team DeadLock · Stage 1 output.** When final: commit, tag `stage1-complete`, push the tag, and send the commit link to the organisers.
-> **Status:** DRAFT, under team review. Sources added; full notes are in [`research-notes.md`](research-notes.md).
+> **Deepak · Stage 1 output.** When final: commit, tag `stage1-complete`, push the tag, and send the commit link to the organisers.
+> **Status:** DRAFT. Sources added; full notes are in [`research-notes.md`](research-notes.md).
 
-## How we label claims
+## How I label claims
 
 | Label | Meaning |
 |---|---|
 | **[Given]** | Stated in the challenge brief |
-| **[Researched]** | Backed by a source we found (link in [Sources](#sources)) |
-| **[Assumption]** | A condition we chose to assume for this exercise |
-| **[Hypothesis]** | We believe it may be true, but it needs validating |
+| **[Researched]** | Backed by a source I found (link in [Sources](#sources)) |
+| **[Assumption]** | A condition I chose to assume for this exercise |
+| **[Hypothesis]** | I believe it may be true, but it needs validating |
 
-We do not invent evidence. A claim with no source stays an Assumption or a Hypothesis.
+I do not invent evidence. A claim with no source stays an Assumption or a Hypothesis.
 
 ## Context and sector assumption
 
 - **[Given]** The organisation is fictional and serves individual customers. Onboarding takes a prospective customer from first interest to an active relationship. It may involve collecting information, reviewing documents, deciding whether the customer can proceed, setting up the service, and communicating with the customer (brief §1–2).
 - **[Given]** The sector is left open. Teams may name one and must list the rules they assume because of it (brief §2).
-- **[Assumption]** Our organisation is **Payvora**, a fictional payments provider. Its customers are small **merchants, mainly sole proprietors (individuals running a business)**. They want to accept digital payments and receive payouts to their bank account.
+- **[Assumption]** The organisation is **Payvora**, a fictional payments provider. Its customers are small **merchants, mainly sole proprietors (individuals running a business)**. They want to accept digital payments and receive payouts to their bank account.
 
-**Rules we assume because of this sector.** Each one becomes **[Researched]** once a source is added.
+**Rules assumed because of this sector.** Each one becomes **[Researched]** once a source is added.
 
 | # | Assumed rule | Label | Source |
 |---|---|---|---|
@@ -33,7 +33,7 @@ We do not invent evidence. A claim with no source stays an Assumption or a Hypot
 
 ## Candidate problems
 
-Our assumed picture of today's manual process: [`diagrams/01-current-journey.png`](diagrams/01-current-journey.png).
+My assumed picture of today's manual process: [`diagrams/01-current-journey.png`](diagrams/01-current-journey.png).
 
 ### Candidate A: incomplete or inconsistent merchant applications
 
@@ -53,7 +53,7 @@ Our assumed picture of today's manual process: [`diagrams/01-current-journey.png
   - **[Hypothesis]** A payout account that the merchant doesn't own is a fraud signal in merchant onboarding specifically. S6 shows the fraud type exists, but not how often it appears at onboarding.
   - **[Hypothesis]** Each round of "please send X" adds days before the merchant can trade, and increases drop-off.
   - **[Hypothesis]** Comparing 10+ fields across a form and two PDFs by hand is exactly where tired reviewers make mistakes.
-- **What supports our view:** brief steps 3–6 **[Given]**; S5, S6 **[Researched]**.
+- **What supports this view:** brief steps 3–6 **[Given]**; S5, S6 **[Researched]**.
 - **What is assumed or unknown:**
   - How often each type of error happens in real applications.
   - How long a manual review takes today.
@@ -67,7 +67,7 @@ Our assumed picture of today's manual process: [`diagrams/01-current-journey.png
   - **[Given]** Onboarding can start through a digital channel without staff help (brief §5).
   - **[Researched]** In a survey of US adults, 61% had started an online application for a financial product and walked away, and only 1 in 10 of them tried again with the same institution (S7). That is US consumers, not Indian merchants.
   - **[Hypothesis]** Unclear requirements are a main cause of abandoned applications. S7 shows that abandonment is common, not why it happens.
-- **What supports our view:** S7 **[Researched]**, with the caveat above.
+- **What supports this view:** S7 **[Researched]**, with the caveat above.
 - **What is assumed or unknown:** where merchants actually drop out, and whether the cause is requirements or something else, such as pricing or trust.
 
 ### Candidate C: chasing merchants by hand, with unclear requests
@@ -79,16 +79,16 @@ Our assumed picture of today's manual process: [`diagrams/01-current-journey.png
   - **[Hypothesis]** Vague requests cause repeated loops.
 - **What is assumed or unknown:** how many loops a typical application goes through, and how much reviewer time goes into writing messages.
 
-## How we chose
+## How I chose
 
-Each candidate is scored from 1 to 5 against the criteria below. *Scored by the team lead (Shubham).*
+Each candidate is scored from 1 to 5 against the criteria below. *Scored by Deepak.*
 
 | Criterion | A | B | C |
 |---|---|---|---|
 | Real pain for more than one group | 5 | 4 | 3 |
 | AI adds real value (not decoration) | 4 | 3 | 3 |
 | Testable with synthetic data, including out-of-path cases | 5 | 2 | 4 |
-| Buildable as a credible slice in our time | 4 | 4 | 5 |
+| Buildable as a credible slice in my time | 4 | 4 | 5 |
 | Clear to demo and defend | 5 | 3 | 3 |
 | **Total** | **23** | **16** | **18** |
 
@@ -98,7 +98,7 @@ Each candidate is scored from 1 to 5 against the criteria below. *Scored by the 
 
 > Payvora's onboarding reviewers find incomplete or inconsistent merchant applications by hand, and late. This delays activation for genuine merchants, and lets subtle mismatches slip through, such as payouts to an account the merchant doesn't own.
 
-**Why we chose it:**
+**Why I chose it:**
 
 - It scored highest.
 - It affects merchants, reviewers and the organisation.
@@ -108,14 +108,14 @@ Each candidate is scored from 1 to 5 against the criteria below. *Scored by the 
 
 **Who is affected:** merchants applying to Payvora (first), onboarding reviewers (second), and Payvora's risk and compliance (third).
 
-**What outcome would show improvement.** We measure these on our synthetic set, so for real use they remain **[Hypothesis]**.
+**What outcome would show improvement.** I measure these on my synthetic set, so for real use they remain **[Hypothesis]**.
 
 | Measure | Today | Signal of improvement |
 |---|---|---|
 | First-time-right rate (first submission approved) | Unknown | Rises when merchants get an instant checklist |
 | Straight-through rate (decided with no reviewer effort) | Unknown. [Assumption] Every case is reviewed by hand today. | A meaningful share of clean applications needs no reviewer |
 | Reviewer touches per application | Unknown | Falls |
-| Inconsistencies caught before approval | Unknown | 100% of our attack and edge-case scenarios |
+| Inconsistencies caught before approval | Unknown | 100% of my attack and edge-case scenarios |
 
 **What remains uncertain:**
 
@@ -125,12 +125,12 @@ Each candidate is scored from 1 to 5 against the criteria below. *Scored by the 
 - How to handle merchants without GST registration.
 - Whether merchants act on an instant checklist.
 
-**How we would validate this with more time:**
+**How I would validate this with more time:**
 
 - Interview 3–5 onboarding reviewers.
 - Sample about 50 past applications and count error types and request loops.
 - Run a pilot comparing time per case with and without the tool.
-- Check our assumed rules SR1–SR6 against the regulator's own published rules.
+- Check my assumed rules SR1–SR6 against the regulator's own published rules.
 
 ### Where AI may add value, and where it should not
 
@@ -142,10 +142,10 @@ Each candidate is scored from 1 to 5 against the criteria below. *Scored by the 
 
 ## Parked problems
 
-| Candidate | Why we parked it | What we would do next |
+| Candidate | Why I parked it | What I would do next |
 |---|---|---|
-| **B:** merchants don't know what they need | We can't credibly measure drop-off with synthetic data in a prototype. An AI policy assistant also risks giving confident but wrong policy answers. A's instant checklist partly helps already. | Measure where merchants drop out of the application. Then build an assistant that answers only from the policy text, with its quotes checked by code. |
-| **C:** chasing merchants by hand | It is mostly a result of A. We fold its core into A through an AI-drafted message that code verifies, plus an instant checklist. | Add automatic reminders and track response times. Measure the number of loops per application. |
+| **B:** merchants don't know what they need | I can't credibly measure drop-off with synthetic data in a prototype. An AI policy assistant also risks giving confident but wrong policy answers. A's instant checklist partly helps already. | Measure where merchants drop out of the application. Then build an assistant that answers only from the policy text, with its quotes checked by code. |
+| **C:** chasing merchants by hand | It is mostly a result of A. I fold its core into A through an AI-drafted message that code verifies, plus an instant checklist. | Add automatic reminders and track response times. Measure the number of loops per application. |
 
 ## Sources
 
