@@ -3,7 +3,7 @@ import reactHooks from 'eslint-plugin-react-hooks';
 import globals from 'globals';
 
 export default [
-  { ignores: ['**/dist/**', '**/node_modules/**', 'services/**', '**/.venv/**'] },
+  { ignores: ['**/dist/**', '**/node_modules/**', 'backend/ai-service/**', '**/.venv/**'] },
   js.configs.recommended,
   {
     rules: {
@@ -11,7 +11,7 @@ export default [
     },
   },
   {
-    files: ['apps/web/**/*.{js,jsx}'],
+    files: ['frontend/**/*.{js,jsx}'],
     plugins: { 'react-hooks': reactHooks },
     rules: reactHooks.configs.recommended.rules,
     languageOptions: {
@@ -20,7 +20,7 @@ export default [
     },
   },
   {
-    files: ['apps/api/**/*.js', 'packages/**/*.js', '*.js'],
+    files: ['backend/api/**/*.js', 'backend/rules/**/*.js', '*.js'],
     languageOptions: { globals: globals.node },
   },
 ];

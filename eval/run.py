@@ -1,9 +1,9 @@
 """AI evaluation (docs/spec.md §10.6). Writes eval/results/latest.json and latest.md.
 
 Run from the repo root (live Groq, needs GROQ_API_KEY in .env):
-    uv run --project services/ai python eval/run.py
+    uv run --project backend/ai-service python eval/run.py
 Offline smoke test of the script itself (results are NOT meaningful):
-    AI_PROVIDER=mock uv run --project services/ai python eval/run.py --out eval/results/mock
+    AI_PROVIDER=mock uv run --project backend/ai-service python eval/run.py --out eval/results/mock
 
 Synthetic data only: sample PDFs from samples/ and the name pairs in eval/datasets/.
 """
@@ -22,7 +22,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(ROOT / "services" / "ai"), str(ROOT / "samples")]
+sys.path[:0] = [str(ROOT / "backend" / "ai-service"), str(ROOT / "samples")]
 
 from app.config import get_settings  # noqa: E402
 from app.detectors.pdf_text import read_pdf  # noqa: E402
@@ -129,7 +129,7 @@ def eval_names(provider):
 
 
 def verify(req: DraftRequest, subject: str, body: str, covered: list[str]) -> list[str]:
-    """Python mirror of verifyMessage() in packages/rules (the API runs the real one)."""
+    """Python mirror of verifyMessage() in backend/rules (the API runs the real one)."""
     problems = []
     if sorted(covered) != sorted(i.id for i in req.action_items):
         problems.append("action ids do not match")

@@ -4,12 +4,13 @@
   "private": true,
   "type": "module",
   "workspaces": [
-    "packages/*",
-    "apps/*"
+    "backend/rules",
+    "backend/api",
+    "frontend"
   ],
   "scripts": {
-    "dev": "concurrently -n api,web -c blue,magenta \"npm run dev -w apps/api\" \"npm run dev -w apps/web\"",
-    "build": "npm run build -w apps/web",
+    "dev": "concurrently -n api,web -c blue,magenta \"npm run dev -w backend/api\" \"npm run dev -w frontend\"",
+    "build": "npm run build -w frontend",
     "test": "npm run test --workspaces --if-present",
     "lint": "eslint ."
   },

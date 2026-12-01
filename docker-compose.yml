@@ -25,7 +25,7 @@ services:
 
   ai:
     profiles: [full]
-    build: ./services/ai
+    build: ./backend/ai-service
     environment:
       AI_PROVIDER: ${AI_PROVIDER:-mock}
       AI_FALLBACK_PROVIDER: ${AI_FALLBACK_PROVIDER:-}
@@ -65,7 +65,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.api
-    command: ["node", "apps/api/src/worker-main.js"]
+    command: ["node", "backend/api/src/worker-main.js"]
     environment:
       <<: *api-env
       WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-4}
