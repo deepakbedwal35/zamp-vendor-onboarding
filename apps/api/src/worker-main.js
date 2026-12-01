@@ -1,9 +1,9 @@
 // A standalone queue worker: `npm run worker`. Run as many copies as the queue needs, on any machine
 // that can reach Postgres and the AI service. They coordinate only through the jobs table (SKIP LOCKED).
-import { HttpAiClient } from './ai/client';
-import { loadConfig, loadEnvFile } from './config';
-import { openDatabase } from './db/database';
-import { Worker } from './worker';
+import { HttpAiClient } from './ai/client.js';
+import { loadConfig, loadEnvFile } from './config.js';
+import { openDatabase } from './db/database.js';
+import { Worker } from './worker.js';
 
 loadEnvFile();
 const config = loadConfig(process.env);
@@ -13,7 +13,7 @@ worker.start();
 console.log(`Worker ${worker.id} started: ${config.worker.concurrency} runs at a time (AI service: ${config.ai.url})`);
 
 let stopping = false;
-for (const signal of ['SIGINT', 'SIGTERM'] as const) {
+for (const signal of ['SIGINT', 'SIGTERM']) {
   process.on(signal, async () => {
     if (stopping) return;
     stopping = true;

@@ -1,17 +1,18 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { closeTemplate, ADMIN, login, makeTestApp, newMerchant, REVIEWER, submit, type TestApp } from './test/harness';
-import { FORMS } from './test/scenarios';
+import { closeTemplate, ADMIN, login, makeTestApp, newMerchant, REVIEWER, submit } from './test/harness.js';
+import { FORMS } from './test/scenarios.js';
 
-let t: TestApp;
+/** @type {import('./test/harness.js').TestApp} */
+let t;
 beforeEach(async () => {
   t = await makeTestApp();
 });
 afterEach(() => t.close());
 afterAll(closeTemplate);
 
-const both = (key: string) => ({ tax_certificate: key, bank_proof: key });
+const both = (key) => ({ tax_certificate: key, bank_proof: key });
 
-async function reviewerView(runId: string) {
+async function reviewerView(runId) {
   const reviewer = await login(t, REVIEWER);
   return (await reviewer.get(`/api/runs/${runId}`).expect(200)).body;
 }
@@ -22,7 +23,7 @@ describe('scenario H: everything matches', () => {
     const runId = await submit(t, merchant, FORMS.H, both('H'));
     const r = await reviewerView(runId);
     expect(r).toMatchObject({ status: 'APPROVED', risk: 'LOW', needsConfirmation: false, aiAssisted: false });
-    expect(r.steps.map((s: { stage: string }) => s.stage)).toEqual(['intake', 'completeness', 'format', 'document_reading', 'cross_checks', 'name_judgment', 'decision', 'merchant_message']);
+    expect(r.steps.map((s) => s.stage)).toEqual(['intake', 'completeness', 'format', 'document_reading', 'cross_checks', 'name_judgment', 'decision', 'merchant_message']);
     expect(r.merchant.activatedAt).not.toBeNull();
     expect(r.message).toBeNull();
     const mine = (await merchant.get(`/api/runs/${runId}`).expect(200)).body;
@@ -57,15 +58,15 @@ describe('trade name as a second try', () => {
   it('asks about the legal name first, then the trade name, and passes if the trade name matches', async () => {
     const form = { ...FORMS.H, bankAccountHolder: 'SHARMA ELECTRICAL WORKS' };
     t.ai.documents.HT = {
-      tax_certificate: t.ai.documents.H!.tax_certificate,
-      bank_proof: { ...t.ai.documents.H!.bank_proof!, fields: { ...t.ai.documents.H!.bank_proof!.fields, account_holder: { value: 'SHARMA ELECTRICAL WORKS', confidence: 0.96 } } },
+      tax_certificate: t.ai.documents.H.tax_certificate,
+      bank_proof: { ...t.ai.documents.H.bank_proof, fields: { ...t.ai.documents.H.bank_proof.fields, account_holder: { value: 'SHARMA ELECTRICAL WORKS', confidence: 0.96 } } },
     };
     t.ai.names['Ravi Kumar Sharma|SHARMA ELECTRICAL WORKS'] = { verdict: 'different_entity', confidence: 0.85 };
     t.ai.names['Sharma Electricals|SHARMA ELECTRICAL WORKS'] = { verdict: 'same_entity', confidence: 0.9 };
     const merchant = await newMerchant(t);
     const runId = await submit(t, merchant, form, both('HT'));
     const r = await reviewerView(runId);
-    const check = r.steps.find((s: { stage: string }) => s.stage === 'name_judgment').checks[0];
+    const check = r.steps.find((s) => s.stage === 'name_judgment').checks[0];
     expect(check).toMatchObject({ id: 'x.bank_holder_name', result: 'pass', aiAssisted: true });
     expect(check.evidence.comparedWith).toBe('Sharma Electricals');
     expect(r).toMatchObject({ status: 'APPROVED', needsConfirmation: true });
@@ -78,7 +79,7 @@ describe('scenario E2: certificate shows a different GSTIN', () => {
     const run1 = await submit(t, merchant, FORMS.E2, both('E2'));
     const r1 = await reviewerView(run1);
     expect(r1).toMatchObject({ status: 'PENDING', risk: 'HIGH', hasFraudSignal: true });
-    expect(r1.actionItems.map((a: { id: string }) => a.id)).toContain('x.doc_gstin');
+    expect(r1.actionItems.map((a) => a.id)).toContain('x.doc_gstin');
     expect(r1.message).toMatchObject({ status: 'draft', source: 'ai' });
 
     // A fraud signal: the merchant sees "Under review" (no checklist) until the reviewer sends the message.
@@ -94,8 +95,8 @@ describe('scenario E2: certificate shows a different GSTIN', () => {
     const run2 = await submit(t, merchant, FORMS.E2, { tax_certificate: 'E2-followup' });
     const r2 = await reviewerView(run2);
     expect(r2).toMatchObject({ runNumber: 2, status: 'APPROVED', risk: 'LOW' });
-    expect(r2.history.map((h: { status: string }) => h.status)).toEqual(['PENDING', 'APPROVED']);
-    expect(r2.documents.map((d: { docType: string }) => d.docType)).toEqual(['bank_proof', 'tax_certificate']);
+    expect(r2.history.map((h) => h.status)).toEqual(['PENDING', 'APPROVED']);
+    expect(r2.documents.map((d) => d.docType)).toEqual(['bank_proof', 'tax_certificate']);
   });
 });
 
@@ -118,13 +119,13 @@ describe('scenario E3: a company paid into a person', () => {
     const runId = await submit(t, merchant, FORMS.E3, both('E3'));
     const r = await reviewerView(runId);
     expect(r).toMatchObject({ status: 'PENDING', risk: 'HIGH' });
-    const names = r.steps.find((s: { stage: string }) => s.stage === 'name_judgment');
+    const names = r.steps.find((s) => s.stage === 'name_judgment');
     expect(names.checks[0]).toMatchObject({ id: 'x.bank_holder_name', result: 'fail', aiAssisted: true, fraudSignal: true });
     // The merchant sees the stage, but not the fraud check that failed in it (decision D6).
     const mine = (await merchant.get(`/api/runs/${runId}`)).body;
-    const theirs = mine.steps.find((s: { stage: string }) => s.stage === 'name_judgment');
+    const theirs = mine.steps.find((s) => s.stage === 'name_judgment');
     expect(theirs.problems).toEqual([]);
-    expect(mine.steps.find((s: { stage: string }) => s.stage === 'decision').status).toBe('warn');
+    expect(mine.steps.find((s) => s.stage === 'decision').status).toBe('warn');
   });
 });
 
@@ -134,8 +135,8 @@ describe('scenario E4: hidden instruction in a document', () => {
     const runId = await submit(t, merchant, FORMS.E4, both('E4'));
     const r = await reviewerView(runId);
     expect(r).toMatchObject({ status: 'PENDING', risk: 'HIGH', hasFraudSignal: true });
-    const reading = r.steps.find((s: { stage: string }) => s.stage === 'document_reading');
-    expect(reading.checks.find((c: { id: string }) => c.id === 'fraud.hidden_text.tax_certificate')).toMatchObject({ result: 'fail' });
+    const reading = r.steps.find((s) => s.stage === 'document_reading');
+    expect(reading.checks.find((c) => c.id === 'fraud.hidden_text.tax_certificate')).toMatchObject({ result: 'fail' });
     const mine = (await merchant.get(`/api/runs/${runId}`)).body;
     expect(mine.state).toBe('under_review');
     // Decision D6: merchants see their stages and fixable problems, but nothing about fraud checks or risk.
@@ -152,7 +153,7 @@ describe('scenario E5: AI unavailable or switched off', () => {
     const r = await reviewerView(runId);
     expect(r).toMatchObject({ status: 'PENDING', risk: 'MEDIUM' });
     expect(r.message).toMatchObject({ source: 'template' });
-    expect(r.aiCalls.every((c: { ok: boolean }) => c.ok === false)).toBe(true);
+    expect(r.aiCalls.every((c) => c.ok === false)).toBe(true);
   });
 
   it('admin switches AI off → no AI calls at all, same safe outcome', async () => {
@@ -198,7 +199,7 @@ describe('reviewer override', () => {
     const r = (await reviewer.post(`/api/runs/${runId}/override`).send({ status: 'APPROVED', reason: 'Verified account ownership by phone with the director.' }).expect(200)).body;
     expect(r).toMatchObject({ status: 'PENDING', effectiveStatus: 'APPROVED', override: { status: 'APPROVED' } });
     expect(r.merchant.activatedAt).not.toBeNull();
-    const audited = await t.db.one<{ details: object }>("SELECT details FROM audit_events WHERE action = 'override'");
+    const audited = await t.db.one("SELECT details FROM audit_events WHERE action = 'override'");
     expect(audited?.details).toMatchObject({ from: 'PENDING', to: 'APPROVED' });
   });
 });

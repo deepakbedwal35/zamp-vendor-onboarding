@@ -1,20 +1,16 @@
-import type { ActionItem, DocType, DraftMessage, EntityType, Extraction, NameJudgment, Status } from '@onboard/rules';
 import { z } from 'zod';
 
-/** Metadata the AI service attaches to every answer (contracts §1). Logged in ai_calls. */
-export interface AiMeta {
-  model: string;
-  promptVersion: number;
-  latencyMs: number;
-  inputTokens: number;
-  outputTokens: number;
-}
-
-export interface AiClient {
-  extract(file: Buffer, filename: string, expectedDocType: DocType): Promise<Extraction & { meta: AiMeta }>;
-  judgeNames(nameA: string, nameB: string, entityType: EntityType): Promise<NameJudgment & { meta: AiMeta }>;
-  draftMessage(firstName: string, status: Status, actionItems: ActionItem[]): Promise<DraftMessage & { meta: AiMeta }>;
-}
+/**
+ * @typedef {import('@onboard/rules').ActionItem} ActionItem
+ * @typedef {import('@onboard/rules').DocType} DocType
+ * @typedef {import('@onboard/rules').DraftMessage} DraftMessage
+ * @typedef {import('@onboard/rules').EntityType} EntityType
+ * @typedef {import('@onboard/rules').Extraction} Extraction
+ * @typedef {import('@onboard/rules').NameJudgment} NameJudgment
+ * @typedef {import('@onboard/rules').Status} Status
+ * @typedef {import('../types.js').AiClient} AiClient
+ * @typedef {import('../types.js').AiMeta} AiMeta
+ */
 
 /** Any failure talking to the AI service. The pipeline turns it into "manual review needed", never a crash. */
 export class AiUnavailableError extends Error {}
@@ -58,11 +54,25 @@ const draftResponse = z.object({
   meta,
 });
 
-export class HttpAiClient implements AiClient {
-  constructor(private readonly opts: { url: string; token: string; timeoutMs: number }) {}
+/** @implements {AiClient} */
+export class HttpAiClient {
+  /** @param {{ url: string, token: string, timeoutMs: number }} opts */
+  constructor(opts) {
+    this.opts = opts;
+  }
 
-  private async call<T extends z.ZodTypeAny>(path: string, body: BodyInit, schema: T, json = true): Promise<z.output<T>> {
-    let res: Response;
+  /**
+   * @private
+   * @template {z.ZodTypeAny} T
+   * @param {string} path
+   * @param {BodyInit} body
+   * @param {T} schema
+   * @param {boolean} [json]
+   * @returns {Promise<z.output<T>>}
+   */
+  async call(path, body, schema, json = true) {
+    /** @type {Response} */
+    let res;
     try {
       res = await fetch(new URL(path, this.opts.url), {
         method: 'POST',
@@ -71,7 +81,7 @@ export class HttpAiClient implements AiClient {
         signal: AbortSignal.timeout(this.opts.timeoutMs),
       });
     } catch (err) {
-      throw new AiUnavailableError(`AI service unreachable: ${(err as Error).message}`);
+      throw new AiUnavailableError(`AI service unreachable: ${/** @type {Error} */ (err).message}`);
     }
     if (!res.ok) throw new AiUnavailableError(`AI service returned ${res.status}`);
     const parsed = schema.safeParse(await res.json().catch(() => null));
@@ -79,7 +89,13 @@ export class HttpAiClient implements AiClient {
     return parsed.data;
   }
 
-  async extract(file: Buffer, filename: string, expectedDocType: DocType) {
+  /**
+   * @param {Buffer} file
+   * @param {string} filename
+   * @param {DocType} expectedDocType
+   * @returns {Promise<Extraction & { meta: AiMeta }>}
+   */
+  async extract(file, filename, expectedDocType) {
     const form = new FormData();
     form.append('file', new Blob([new Uint8Array(file)], { type: 'application/pdf' }), filename);
     form.append('expected_doc_type', expectedDocType);
@@ -87,12 +103,24 @@ export class HttpAiClient implements AiClient {
     return { docTypeDetected: r.doc_type_detected, isScanned: r.is_scanned, hiddenText: r.hidden_text, fields: r.fields, meta: r.meta };
   }
 
-  async judgeNames(nameA: string, nameB: string, entityType: EntityType) {
+  /**
+   * @param {string} nameA
+   * @param {string} nameB
+   * @param {EntityType} entityType
+   * @returns {Promise<NameJudgment & { meta: AiMeta }>}
+   */
+  async judgeNames(nameA, nameB, entityType) {
     const r = await this.call('/judge/name-match', JSON.stringify({ name_a: nameA, name_b: nameB, entity_type: entityType }), judgeResponse);
     return { verdict: r.verdict, confidence: r.confidence, reasoning: r.reasoning, meta: r.meta };
   }
 
-  async draftMessage(firstName: string, status: Status, actionItems: ActionItem[]) {
+  /**
+   * @param {string} firstName
+   * @param {Status} status
+   * @param {ActionItem[]} actionItems
+   * @returns {Promise<DraftMessage & { meta: AiMeta }>}
+   */
+  async draftMessage(firstName, status, actionItems) {
     const r = await this.call('/draft-message', JSON.stringify({ merchant_first_name: firstName, status, action_items: actionItems }), draftResponse);
     return { subject: r.subject, body: r.body, coveredActionIds: r.covered_action_ids, meta: r.meta };
   }

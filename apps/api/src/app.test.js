@@ -1,8 +1,9 @@
 import request from 'supertest';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { closeTemplate, login, makeTestApp, newMerchant, REVIEWER, type TestApp } from './test/harness';
+import { closeTemplate, login, makeTestApp, newMerchant, REVIEWER } from './test/harness.js';
 
-let t: TestApp;
+/** @type {import('./test/harness.js').TestApp} */
+let t;
 beforeEach(async () => {
   t = await makeTestApp();
 });

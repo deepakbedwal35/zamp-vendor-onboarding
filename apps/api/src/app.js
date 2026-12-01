@@ -2,25 +2,22 @@ import { join, resolve } from 'node:path';
 import cookieParser from 'cookie-parser';
 import express from 'express';
 import helmet from 'helmet';
-import type { AiClient } from './ai/client';
-import { readSession } from './auth';
-import type { Config } from './config';
-import type { Db } from './db/database';
-import { errorHandler } from './http';
-import { adminRoutes, sampleRoutes } from './routes/admin';
-import { applicationRoutes } from './routes/applications';
-import { authRoutes } from './routes/auth';
-import { reviewRoutes } from './routes/review';
+import { readSession } from './auth.js';
+import { errorHandler } from './http.js';
+import { adminRoutes, sampleRoutes } from './routes/admin.js';
+import { applicationRoutes } from './routes/applications.js';
+import { authRoutes } from './routes/auth.js';
+import { reviewRoutes } from './routes/review.js';
 
-export interface AppDeps {
-  config: Config;
-  db: Db;
-  ai: AiClient;
-  /** Called after a job is queued. With a worker in this process, it wakes the worker at once. */
-  onQueued: () => void;
-}
+/**
+ * @typedef {import('./types.js').AppDeps} AppDeps
+ */
 
-export function createApp(deps: AppDeps) {
+/**
+ * @param {AppDeps} deps
+ * @returns {import('express').Express}
+ */
+export function createApp(deps) {
   const app = express();
   app.disable('x-powered-by');
   if (deps.config.env === 'production') app.set('trust proxy', 1); // behind the host's HTTPS proxy

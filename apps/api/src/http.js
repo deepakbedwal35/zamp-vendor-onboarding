@@ -1,20 +1,33 @@
-import type { ErrorRequestHandler } from 'express';
 import multer from 'multer';
-import type { z } from 'zod';
+
+/**
+ * @typedef {import('express').ErrorRequestHandler} ErrorRequestHandler
+ * @typedef {import('zod').ZodTypeAny} ZodTypeAny
+ */
 
 /** An error with an HTTP status and a stable code; rendered as {error: {code, message, details?}}. */
 export class HttpError extends Error {
-  constructor(
-    readonly status: number,
-    readonly code: string,
-    message: string,
-    readonly details?: unknown,
-  ) {
+  /**
+   * @param {number} status
+   * @param {string} code
+   * @param {string} message
+   * @param {unknown} [details]
+   */
+  constructor(status, code, message, details) {
     super(message);
+    this.status = status;
+    this.code = code;
+    this.details = details;
   }
 }
 
-export function parse<T extends z.ZodTypeAny>(schema: T, input: unknown): z.output<T> {
+/**
+ * @template {ZodTypeAny} T
+ * @param {T} schema
+ * @param {unknown} input
+ * @returns {import('zod').output<T>}
+ */
+export function parse(schema, input) {
   const r = schema.safeParse(input);
   if (!r.success) {
     const details = r.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message }));
@@ -25,7 +38,8 @@ export function parse<T extends z.ZodTypeAny>(schema: T, input: unknown): z.outp
 
 export const notFound = () => new HttpError(404, 'not_found', 'Not found.');
 
-export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
+/** @type {ErrorRequestHandler} */
+export const errorHandler = (err, _req, res, _next) => {
   if (err instanceof HttpError) {
     return res.status(err.status).json({ error: { code: err.code, message: err.message, ...(err.details ? { details: err.details } : {}) } });
   }

@@ -1,9 +1,9 @@
-import { HttpAiClient } from './ai/client';
-import { createApp } from './app';
-import { seedStaffAccounts } from './auth';
-import { loadConfig, loadEnvFile } from './config';
-import { openDatabase } from './db/database';
-import { Worker } from './worker';
+import { HttpAiClient } from './ai/client.js';
+import { createApp } from './app.js';
+import { seedStaffAccounts } from './auth.js';
+import { loadConfig, loadEnvFile } from './config.js';
+import { openDatabase } from './db/database.js';
+import { Worker } from './worker.js';
 
 loadEnvFile();
 const config = loadConfig(process.env);
@@ -23,7 +23,7 @@ const server = app.listen(config.port, () => {
 
 // Graceful shutdown: stop taking requests and jobs, let running jobs finish, then close the database pool.
 let stopping = false;
-for (const signal of ['SIGINT', 'SIGTERM'] as const) {
+for (const signal of ['SIGINT', 'SIGTERM']) {
   process.on(signal, async () => {
     if (stopping) return;
     stopping = true;

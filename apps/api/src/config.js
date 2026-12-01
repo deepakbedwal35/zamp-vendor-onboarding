@@ -3,6 +3,10 @@ import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 
+/**
+ * @typedef {import('./types.js').Config} Config
+ */
+
 const REPO_ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 
 const schema = z.object({
@@ -29,24 +33,11 @@ const schema = z.object({
   WEB_DIST_DIR: z.string().default(''),
 });
 
-export interface Config {
-  env: 'development' | 'test' | 'production';
-  port: number;
-  databaseUrl: string;
-  dbPoolMax: number;
-  /** Whether the API process also runs a queue worker (simplest setup). Set RUN_WORKER=false and run `npm run worker` to scale workers separately. */
-  worker: { embedded: boolean; concurrency: number; pollMs: number; staleAfterSeconds: number };
-  jwtSecret: string;
-  ai: { url: string; token: string; timeoutMs: number };
-  confidenceThreshold: number;
-  nameMatchThreshold: number;
-  demoMode: boolean;
-  samplesDir: string;
-  seed: { reviewerPassword: string; adminPassword: string };
-  webDistDir: string | null;
-}
-
-export function loadConfig(env: NodeJS.ProcessEnv): Config {
+/**
+ * @param {NodeJS.ProcessEnv} env
+ * @returns {Config}
+ */
+export function loadConfig(env) {
   const e = schema.parse(env);
   let jwtSecret = e.JWT_SECRET;
   if (jwtSecret.length < 32) {
@@ -76,8 +67,11 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
   };
 }
 
-/** Load the repo-root .env for local development (never committed). */
-export function loadEnvFile(): void {
+/**
+ * Load the repo-root .env for local development (never committed).
+ * @returns {void}
+ */
+export function loadEnvFile() {
   const rootEnv = `${REPO_ROOT}.env`;
   if (existsSync(rootEnv)) process.loadEnvFile(rootEnv);
 }

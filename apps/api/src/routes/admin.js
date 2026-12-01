@@ -2,21 +2,30 @@ import { existsSync, readFileSync } from 'node:fs';
 import { resolve, sep } from 'node:path';
 import { Router } from 'express';
 import { z } from 'zod';
-import { currentUser, requireRole } from '../auth';
-import { audit, isAiEnabled } from '../db/database';
-import { notFound, parse } from '../http';
-import type { AppDeps } from '../app';
+import { currentUser, requireRole } from '../auth.js';
+import { audit, isAiEnabled } from '../db/database.js';
+import { notFound, parse } from '../http.js';
 
-interface Scenario {
-  key: string;
-  title: string;
-  expected?: unknown;
-  form: Record<string, unknown>;
-  documents: Record<string, string>;
-  followup: { documents: Record<string, string> } | null;
-}
+/**
+ * @typedef {import('express').Response} Response
+ * @typedef {import('../types.js').AppDeps} AppDeps
+ */
 
-export function adminRoutes({ db }: AppDeps): Router {
+/**
+ * @typedef {Object} Scenario
+ * @property {string} key
+ * @property {string} title
+ * @property {unknown} [expected]
+ * @property {Record<string, unknown>} form
+ * @property {Record<string, string>} documents
+ * @property {{ documents: Record<string, string> } | null} followup
+ */
+
+/**
+ * @param {AppDeps} deps
+ * @returns {Router}
+ */
+export function adminRoutes({ db }) {
   const r = Router();
 
   // The AI off switch (P1): with AI off, every run falls back to manual review (spec §10.5).
@@ -34,23 +43,33 @@ export function adminRoutes({ db }: AppDeps): Router {
   return r;
 }
 
-/** "Load sample" data for demos (DEMO_MODE only). Files are served only if scenarios.json lists them. */
-export function sampleRoutes({ config }: AppDeps): Router {
+/**
+ * "Load sample" data for demos (DEMO_MODE only). Files are served only if scenarios.json lists them.
+ * @param {AppDeps} deps
+ * @returns {Router}
+ */
+export function sampleRoutes({ config }) {
   const r = Router();
   const root = resolve(config.samplesDir);
   const any = requireRole('merchant', 'reviewer', 'admin');
 
-  const load = (): Scenario[] => {
+  /** @returns {Scenario[]} */
+  const load = () => {
     const file = resolve(root, 'scenarios.json');
-    return existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as Scenario[]) : [];
+    return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : [];
   };
-  const find = (key: string) => {
+  /** @param {string} key */
+  const find = (key) => {
     if (!config.demoMode) throw notFound();
     const s = load().find((x) => x.key === key);
     if (!s) throw notFound();
     return s;
   };
-  const sendPdf = (res: import('express').Response, relative: string | undefined) => {
+  /**
+   * @param {Response} res
+   * @param {string | undefined} relative
+   */
+  const sendPdf = (res, relative) => {
     if (!relative) throw notFound();
     const abs = resolve(root, relative);
     if (!abs.startsWith(root + sep) || !existsSync(abs)) throw notFound(); // no path traversal outside samples/

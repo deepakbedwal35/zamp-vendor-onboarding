@@ -11,32 +11,27 @@ import {
   templateMessage,
   verifyMessage,
   warn,
-  type Check,
-  type Decision,
-  type DocType,
-  type DocumentChecks,
-  type Extraction,
-  type MerchantForm,
-  type NameQuestion,
 } from '@onboard/rules';
-import { AiUnavailableError, type AiClient, type AiMeta } from '../ai/client';
-import type { Config } from '../config';
-import { isAiEnabled, newId, type Db } from '../db/database';
-import { getFile } from '../storage';
+import { AiUnavailableError } from '../ai/client.js';
+import { isAiEnabled, newId } from '../db/database.js';
+import { getFile } from '../storage.js';
 
-export interface StoredDoc {
-  docType: DocType;
-  filename: string;
-  buffer: Buffer;
-}
+/**
+ * @typedef {import('@onboard/rules').Check} Check
+ * @typedef {import('@onboard/rules').Decision} Decision
+ * @typedef {import('@onboard/rules').DocType} DocType
+ * @typedef {import('@onboard/rules').DocumentChecks} DocumentChecks
+ * @typedef {import('@onboard/rules').Extraction} Extraction
+ * @typedef {import('@onboard/rules').MerchantForm} MerchantForm
+ * @typedef {import('@onboard/rules').NameQuestion} NameQuestion
+ * @typedef {import('../types.js').AiMeta} AiMeta
+ * @typedef {import('../types.js').AppDeps} PipelineDeps
+ * @typedef {import('../types.js').Db} Db
+ * @typedef {import('../types.js').Stage} Stage
+ * @typedef {import('../types.js').StoredDoc} StoredDoc
+ */
 
-export interface PipelineDeps {
-  db: Db;
-  ai: AiClient;
-  config: Config;
-}
-
-export const STAGES = [
+export const STAGES = Object.freeze([
   'intake',
   'completeness',
   'format',
@@ -45,47 +40,78 @@ export const STAGES = [
   'name_judgment',
   'decision',
   'merchant_message',
-] as const;
-export type Stage = (typeof STAGES)[number];
+]);
 
-/** Checks produced while reading a document (type, hidden text, readability) belong to stage 4. */
-const isReadingCheck = (c: Check) =>
+/**
+ * Checks produced while reading a document (type, hidden text, readability) belong to stage 4.
+ * @param {Check} c
+ */
+const isReadingCheck = (c) =>
   c.id.startsWith('x.doc_type.') || c.id.startsWith('fraud.hidden_text.') || c.id.startsWith('x.extraction_confidence.');
 
-const worst = (checks: Check[]): 'pass' | 'warn' | 'fail' =>
+/**
+ * @param {Check[]} checks
+ * @returns {'pass' | 'warn' | 'fail'}
+ */
+const worst = (checks) =>
   checks.some((c) => c.result === 'fail') ? 'fail' : checks.some((c) => c.result === 'warn') ? 'warn' : 'pass';
 
-const dedupeById = (checks: Check[]) => [...new Map(checks.map((c) => [c.id, c])).values()];
+/** @param {Check[]} checks */
+const dedupeById = (checks) => [...new Map(checks.map((c) => [c.id, c])).values()];
 
-async function logAiCall(db: Db, runId: string, task: 'extract' | 'judge' | 'draft', meta: AiMeta | null, error?: string): Promise<void> {
+/**
+ * @param {Db} db
+ * @param {string} runId
+ * @param {'extract' | 'judge' | 'draft'} task
+ * @param {AiMeta | null} meta
+ * @param {string} [error]
+ * @returns {Promise<void>}
+ */
+async function logAiCall(db, runId, task, meta, error) {
   await db.query(
     'INSERT INTO ai_calls (id, run_id, task, model, prompt_version, latency_ms, input_tokens, output_tokens, ok, error) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)',
     [newId(), runId, task, meta?.model ?? null, meta?.promptVersion ?? null, meta?.latencyMs ?? null, meta?.inputTokens ?? null, meta?.outputTokens ?? null, meta !== null, error ?? null],
   );
 }
 
-/** Only an AI outage becomes "AI unavailable → manual review". Anything else is a bug: rethrow it so the queue retries. */
-function aiFailure(err: unknown): string {
+/**
+ * Only an AI outage becomes "AI unavailable → manual review". Anything else is a bug: rethrow it so the queue retries.
+ * @param {unknown} err
+ * @returns {string}
+ */
+function aiFailure(err) {
   if (err instanceof AiUnavailableError) return err.message;
   throw err;
 }
 
-function decisionCheck(d: Decision): Check {
+/**
+ * @param {Decision} d
+ * @returns {Check}
+ */
+function decisionCheck(d) {
   const label = 'Decision';
   if (d.status === 'APPROVED') return pass('decision', label, d.summary);
   if (d.status === 'PENDING') return warn('decision', label, d.summary, '');
   return { id: 'decision', label, result: 'fail', severity: 'critical', reason: d.summary };
 }
 
-/** Everything a worker needs is in the database, so any worker on any machine can run any job. */
-async function loadRun(db: Db, runId: string): Promise<{ merchantId: string; form: MerchantForm; docs: StoredDoc[] }> {
-  const run = await db.one<{ merchant_id: string; submission_snapshot: MerchantForm }>('SELECT merchant_id, submission_snapshot FROM runs WHERE id = $1', [runId]);
+/**
+ * Everything a worker needs is in the database, so any worker on any machine can run any job.
+ * @param {Db} db
+ * @param {string} runId
+ * @returns {Promise<{ merchantId: string, form: MerchantForm, docs: StoredDoc[] }>}
+ */
+async function loadRun(db, runId) {
+  const run = /** @type {{ merchant_id: string, submission_snapshot: MerchantForm } | undefined} */ (
+    await db.one('SELECT merchant_id, submission_snapshot FROM runs WHERE id = $1', [runId])
+  );
   if (!run) throw new Error(`run ${runId} not found`);
-  const rows = await db.query<{ doc_type: DocType; filename: string; sha256: string }>(
+  const rows = /** @type {Array<{ doc_type: DocType, filename: string, sha256: string }>} */ (await db.query(
     'SELECT doc_type, filename, sha256 FROM documents WHERE run_id = $1 ORDER BY doc_type',
     [runId],
-  );
-  const docs: StoredDoc[] = [];
+  ));
+  /** @type {StoredDoc[]} */
+  const docs = [];
   for (const d of rows) {
     const buffer = await getFile(db, d.sha256);
     if (!buffer) throw new Error(`the ${d.doc_type} file for run ${runId} is missing`);
@@ -99,8 +125,11 @@ async function loadRun(db: Db, runId: string): Promise<{ merchantId: string; for
  * the next one starts, so the reviewer timeline can be replayed and a page refresh never loses progress.
  * The AI only ever produces inputs to rules; the status comes from decide() in packages/rules.
  * If this throws, the queue retries the whole run, so it starts by clearing any half-finished attempt.
+ * @param {Omit<PipelineDeps, 'onQueued'>} deps
+ * @param {string} runId
+ * @returns {Promise<void>}
  */
-export async function runPipeline(deps: PipelineDeps, runId: string): Promise<void> {
+export async function runPipeline(deps, runId) {
   const { db, ai, config } = deps;
   const { merchantId, form, docs } = await loadRun(db, runId);
   await db.tx(async (t) => {
@@ -109,10 +138,16 @@ export async function runPipeline(deps: PipelineDeps, runId: string): Promise<vo
     await t.query("UPDATE runs SET status = 'running', finished_at = NULL WHERE id = $1", [runId]);
   });
   const aiOn = await isAiEnabled(db);
-  const decisionInputs: Check[] = [];
+  /** @type {Check[]} */
+  const decisionInputs = [];
   let seq = 0;
 
-  async function step(stage: Stage, fn: () => Check[] | Promise<Check[]>, countsTowardDecision = true): Promise<void> {
+  /**
+   * @param {Stage} stage
+   * @param {() => Check[] | Promise<Check[]>} fn
+   * @param {boolean} [countsTowardDecision]
+   */
+  async function step(stage, fn, countsTowardDecision = true) {
     const stepId = newId();
     await db.query("INSERT INTO run_steps (id, run_id, stage, seq, status) VALUES ($1, $2, $3, $4, 'running')", [stepId, runId, stage, ++seq]);
     const checks = await fn();
@@ -125,11 +160,14 @@ export async function runPipeline(deps: PipelineDeps, runId: string): Promise<vo
   await step('format', () => runFormatChecks(form));
 
   // Stage 4: the AI reads each document. Hidden-text detection happens in code inside the AI service.
-  const extractions: Partial<Record<DocType, Extraction>> = {};
-  let docResults: DocumentChecks = { checks: [], nameQuestions: [] };
+  /** @type {Partial<Record<DocType, Extraction>>} */
+  const extractions = {};
+  /** @type {DocumentChecks} */
+  let docResults = { checks: [], nameQuestions: [] };
   await step('document_reading', async () => {
     if (!aiOn) return [aiUnavailableCheck('document_reading')];
-    const checks: Check[] = [];
+    /** @type {Check[]} */
+    const checks = [];
     for (const d of docs) {
       try {
         const { meta, ...extraction } = await ai.extract(d.buffer, d.filename, d.docType);
@@ -148,7 +186,8 @@ export async function runPipeline(deps: PipelineDeps, runId: string): Promise<vo
   });
 
   // Stage 5: rules compare the form with itself and with the documents.
-  const questions: NameQuestion[] = [];
+  /** @type {NameQuestion[]} */
+  const questions = [];
   await step('cross_checks', () => {
     const checks = [...runFormCrossChecks(form)];
     const holder = bankHolderCheck(form);
@@ -163,11 +202,13 @@ export async function runPipeline(deps: PipelineDeps, runId: string): Promise<vo
   await step('name_judgment', async () => {
     if (questions.length === 0) return [pass('ai.name_judgment', 'AI name comparison', 'Not needed: every name matched after normalisation.')];
     if (!aiOn) return [aiUnavailableCheck('name_judgment')];
-    const checks: Check[] = [];
+    /** @type {Check[]} */
+    const checks = [];
     for (const q of questions) {
       try {
         // One clean name per AI call: the legal name first, then any distinct trade name if needed.
-        let check: Check | null = null;
+        /** @type {Check | null} */
+        let check = null;
         for (const nameA of [q.nameA, ...(q.alsoTry ?? [])]) {
           const { meta, ...judgment } = await ai.judgeNames(nameA, q.nameB, form.entityType);
           await logAiCall(db, runId, 'judge', meta);
@@ -175,7 +216,7 @@ export async function runPipeline(deps: PipelineDeps, runId: string): Promise<vo
           if (!check || attempt.result === 'pass') check = attempt;
           if (attempt.result === 'pass') break;
         }
-        checks.push(check!);
+        if (check) checks.push(check);
       } catch (err) {
         await logAiCall(db, runId, 'judge', null, aiFailure(err));
         checks.push(aiUnavailableCheck('name_judgment'));
@@ -201,8 +242,10 @@ export async function runPipeline(deps: PipelineDeps, runId: string): Promise<vo
     async () => {
       if (decision.status === 'APPROVED') return [pass('message.none', 'Message to merchant', 'Not needed: the application was approved.')];
       const firstName = form.contactName.trim().split(/\s+/)[0] ?? '';
-      const notes: string[] = [];
-      let draft: { subject: string; body: string } | null = null;
+      /** @type {string[]} */
+      const notes = [];
+      /** @type {{ subject: string, body: string } | null} */
+      let draft = null;
       if (!aiOn) notes.push('AI is switched off');
       for (let attempt = 1; aiOn && attempt <= 2 && !draft; attempt++) {
         try {

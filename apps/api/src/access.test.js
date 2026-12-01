@@ -1,8 +1,9 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { closeTemplate, login, makeTestApp, newMerchant, REVIEWER, submit, type TestApp } from './test/harness';
-import { FORMS, pdf } from './test/scenarios';
+import { closeTemplate, login, makeTestApp, newMerchant, REVIEWER, submit } from './test/harness.js';
+import { FORMS, pdf } from './test/scenarios.js';
 
-let t: TestApp;
+/** @type {import('./test/harness.js').TestApp} */
+let t;
 beforeEach(async () => {
   t = await makeTestApp();
 });
@@ -72,6 +73,6 @@ describe('upload validation', () => {
     const runId = await submit(t, merchant, FORMS.H, { tax_certificate: 'H' });
     const mine = (await merchant.get(`/api/runs/${runId}`)).body;
     expect(mine.state).toBe('action_needed');
-    expect(mine.actionItems.map((a: { id: string }) => a.id)).toContain('complete.documents');
+    expect(mine.actionItems.map((a) => a.id)).toContain('complete.documents');
   });
 });

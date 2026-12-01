@@ -3,28 +3,23 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 
-export type Row = Record<string, unknown>;
+/**
+ * @typedef {import('../types.js').Db} Db
+ * @typedef {import('../types.js').Row} Row
+ * @typedef {(sql: string, params?: unknown[]) => Promise<{ rows: unknown[] }>} QueryFn
+ */
 
 /**
- * The small slice of SQL access the app uses: parameterised queries ($1, $2, …) and transactions.
- * Production uses a node-postgres pool (below); tests use PGlite, a real Postgres in-process (src/test/pglite.ts).
+ * @param {QueryFn} q
+ * @param {(sql: string) => Promise<unknown>} exec
+ * @param {Db['tx']} tx
+ * @param {() => Promise<void>} close
+ * @returns {Db}
  */
-export interface Db {
-  query<T = Row>(sql: string, params?: unknown[]): Promise<T[]>;
-  one<T = Row>(sql: string, params?: unknown[]): Promise<T | undefined>;
-  /** Several statements, no parameters. Only used for migrations. */
-  exec(sql: string): Promise<void>;
-  /** Runs `fn` in one transaction: everything commits together or nothing does. */
-  tx<T>(fn: (db: Db) => Promise<T>): Promise<T>;
-  close(): Promise<void>;
-}
-
-type QueryFn = (sql: string, params?: unknown[]) => Promise<{ rows: unknown[] }>;
-
-export function makeDb(q: QueryFn, exec: (sql: string) => Promise<unknown>, tx: Db['tx'], close: () => Promise<void>): Db {
+export function makeDb(q, exec, tx, close) {
   return {
-    query: async <T>(sql: string, params?: unknown[]) => (await q(sql, params)).rows as T[],
-    one: async <T>(sql: string, params?: unknown[]) => (await q(sql, params)).rows[0] as T | undefined,
+    query: async (sql, params) => /** @type {any[]} */ ((await q(sql, params)).rows),
+    one: async (sql, params) => /** @type {any} */ ((await q(sql, params)).rows[0]),
     exec: async (sql) => {
       await exec(sql);
     },
@@ -33,9 +28,14 @@ export function makeDb(q: QueryFn, exec: (sql: string) => Promise<unknown>, tx: 
   };
 }
 
-export const noNestedTx: Db['tx'] = () => Promise.reject(new Error('Nested transactions are not supported.'));
+/** @type {Db['tx']} */
+export const noNestedTx = () => Promise.reject(new Error('Nested transactions are not supported.'));
 
-export function postgresDb(pool: pg.Pool): Db {
+/**
+ * @param {pg.Pool} pool
+ * @returns {Db}
+ */
+export function postgresDb(pool) {
   return makeDb(
     (sql, params) => pool.query(sql, params),
     (sql) => pool.query(sql),
@@ -57,8 +57,13 @@ export function postgresDb(pool: pg.Pool): Db {
   );
 }
 
-/** Connect to Postgres and apply any migrations it hasn't seen yet. */
-export async function openDatabase(url: string, poolMax: number): Promise<Db> {
+/**
+ * Connect to Postgres and apply any migrations it hasn't seen yet.
+ * @param {string} url
+ * @param {number} poolMax
+ * @returns {Promise<Db>}
+ */
+export async function openDatabase(url, poolMax) {
   const pool = new pg.Pool({ connectionString: url, max: poolMax });
   pool.on('error', (err) => console.error('[db] idle connection error', err.message)); // e.g. the server restarted; the pool reconnects
   const db = postgresDb(pool);
@@ -69,8 +74,12 @@ export async function openDatabase(url: string, poolMax: number): Promise<Db> {
 const MIGRATIONS_DIR = fileURLToPath(new URL('./migrations/', import.meta.url));
 const MIGRATION_LOCK = 724_001; // any fixed number; shared by every API and worker process
 
-/** Plain SQL files, applied in name order, each exactly once. Safe when several copies start at the same time. */
-export async function migrate(db: Db): Promise<void> {
+/**
+ * Plain SQL files, applied in name order, each exactly once. Safe when several copies start at the same time.
+ * @param {Db} db
+ * @returns {Promise<void>}
+ */
+export async function migrate(db) {
   await db.exec('CREATE TABLE IF NOT EXISTS schema_migrations (name TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT now())');
   for (const file of readdirSync(MIGRATIONS_DIR).filter((f) => f.endsWith('.sql')).sort()) {
     await db.tx(async (t) => {
@@ -83,15 +92,29 @@ export async function migrate(db: Db): Promise<void> {
   }
 }
 
+/** @returns {string} */
 export const newId = () => randomUUID();
 
-export async function audit(db: Db, actorUserId: string | null, action: string, entity: string, entityId: string | null, details: Record<string, unknown> = {}): Promise<void> {
+/**
+ * @param {Db} db
+ * @param {string | null} actorUserId
+ * @param {string} action
+ * @param {string} entity
+ * @param {string | null} entityId
+ * @param {Record<string, unknown>} [details]
+ * @returns {Promise<void>}
+ */
+export async function audit(db, actorUserId, action, entity, entityId, details = {}) {
   await db.query('INSERT INTO audit_events (id, actor_user_id, action, entity, entity_id, details) VALUES ($1, $2, $3, $4, $5, $6)', [
     newId(), actorUserId, action, entity, entityId, JSON.stringify(details),
   ]);
 }
 
-export async function isAiEnabled(db: Db): Promise<boolean> {
-  const row = await db.one<{ value: string }>("SELECT value FROM settings WHERE key = 'ai_enabled'");
+/**
+ * @param {Db} db
+ * @returns {Promise<boolean>}
+ */
+export async function isAiEnabled(db) {
+  const row = await db.one("SELECT value FROM settings WHERE key = 'ai_enabled'");
   return row?.value !== 'false';
 }

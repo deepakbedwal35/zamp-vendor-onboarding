@@ -1,18 +1,19 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { claimJob, requeueStale } from './queue';
-import { closeTemplate, login, makeTestApp, newMerchant, REVIEWER, submit, type TestApp } from './test/harness';
-import { FORMS } from './test/scenarios';
+import { claimJob, requeueStale } from './queue.js';
+import { closeTemplate, login, makeTestApp, newMerchant, REVIEWER, submit } from './test/harness.js';
+import { FORMS } from './test/scenarios.js';
 
-let t: TestApp;
+/** @type {import('./test/harness.js').TestApp} */
+let t;
 beforeEach(async () => {
   t = await makeTestApp();
 });
 afterEach(() => t.close());
 afterAll(closeTemplate);
 
-const both = (key: string) => ({ tax_certificate: key, bank_proof: key });
-const jobFor = (runId: string) =>
-  t.db.one<{ status: string; attempts: number; last_error: string | null; locked_by: string | null }>('SELECT status, attempts, last_error, locked_by FROM jobs WHERE run_id = $1', [runId]);
+const both = (key) => ({ tax_certificate: key, bank_proof: key });
+const jobFor = (runId) =>
+  t.db.one('SELECT status, attempts, last_error, locked_by FROM jobs WHERE run_id = $1', [runId]);
 /** Skip the retry backoff, so a test doesn't have to wait 10 seconds. */
 const makeDueNow = () => t.db.query("UPDATE jobs SET run_after = now() WHERE status = 'queued'");
 
@@ -51,7 +52,7 @@ describe('several workers share one queue', () => {
     const [a, b, c] = await Promise.all([claimJob(t.db, 'worker-a'), claimJob(t.db, 'worker-b'), claimJob(t.db, 'worker-c')]);
     const claimed = [a, b, c].filter(Boolean);
     expect(claimed).toHaveLength(2);
-    expect(new Set(claimed.map((j) => j!.id)).size).toBe(2);
+    expect(new Set(claimed.map((j) => j.id)).size).toBe(2);
   });
 });
 

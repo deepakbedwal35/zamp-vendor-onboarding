@@ -1,20 +1,32 @@
-import { verifyMessage, type ActionItem, type Status } from '@onboard/rules';
+import { verifyMessage } from '@onboard/rules';
 import { Router } from 'express';
 import { z } from 'zod';
-import { currentUser, requireRole } from '../auth';
-import { audit } from '../db/database';
-import { HttpError, notFound, parse } from '../http';
-import { queueStats } from '../queue';
-import { getFile } from '../storage';
-import { effectiveStatus, getRun, merchantRunView, reviewerRunView, type MerchantRow, type RunRow } from '../views';
-import type { AppDeps } from '../app';
+import { currentUser, requireRole } from '../auth.js';
+import { audit } from '../db/database.js';
+import { HttpError, notFound, parse } from '../http.js';
+import { queueStats } from '../queue.js';
+import { getFile } from '../storage.js';
+import { effectiveStatus, getRun, merchantRunView, reviewerRunView } from '../views.js';
 
-export function reviewRoutes(deps: AppDeps): Router {
+/**
+ * @typedef {import('@onboard/rules').ActionItem} ActionItem
+ * @typedef {import('@onboard/rules').Status} Status
+ * @typedef {import('../types.js').AppDeps} AppDeps
+ * @typedef {import('../types.js').MerchantRow} MerchantRow
+ * @typedef {import('../types.js').RunRow} RunRow
+ */
+
+/**
+ * @param {AppDeps} deps
+ * @returns {Router}
+ */
+export function reviewRoutes(deps) {
   const { db } = deps;
   const r = Router();
   const staff = requireRole('reviewer', 'admin');
 
-  const reviewerView = async (runId: string) => reviewerRunView(db, (await getRun(db, runId))!);
+  /** @param {string} runId */
+  const reviewerView = async (runId) => reviewerRunView(db, /** @type {RunRow} */ (await getRun(db, runId)));
 
   // One endpoint, two views: merchants get the safe view of their OWN runs; staff get the full timeline.
   r.get('/runs/:id', requireRole('merchant', 'reviewer', 'admin'), async (req, res) => {
@@ -22,7 +34,7 @@ export function reviewRoutes(deps: AppDeps): Router {
     if (!run) throw notFound();
     const user = currentUser(res);
     if (user.role === 'merchant') {
-      const owner = await db.one<{ user_id: string }>('SELECT user_id FROM merchants WHERE id = $1', [run.merchant_id]);
+      const owner = /** @type {{ user_id: string } | undefined} */ (await db.one('SELECT user_id FROM merchants WHERE id = $1', [run.merchant_id]));
       if (owner?.user_id !== user.id) throw notFound(); // 404, not 403: don't reveal that the run exists
       return res.json(await merchantRunView(db, run));
     }
@@ -30,10 +42,10 @@ export function reviewRoutes(deps: AppDeps): Router {
   });
 
   r.get('/documents/:id/file', requireRole('merchant', 'reviewer', 'admin'), async (req, res) => {
-    const doc = await db.one<{ filename: string; sha256: string; user_id: string }>(
+    const doc = /** @type {{ filename: string, sha256: string, user_id: string } | undefined} */ (await db.one(
       'SELECT d.filename, d.sha256, m.user_id FROM documents d JOIN runs r ON r.id = d.run_id JOIN merchants m ON m.id = r.merchant_id WHERE d.id = $1',
       [String(req.params.id)],
-    );
+    ));
     const user = currentUser(res);
     if (!doc || (user.role === 'merchant' && doc.user_id !== user.id)) throw notFound();
     const content = await getFile(db, doc.sha256);
@@ -51,8 +63,10 @@ export function reviewRoutes(deps: AppDeps): Router {
 
   r.get('/review/runs', staff, async (req, res) => {
     const f = parse(queueFilters, req.query);
-    const where: string[] = [];
-    const args: string[] = [];
+    /** @type {string[]} */
+    const where = [];
+    /** @type {string[]} */
+    const args = [];
     if (f.status) {
       args.push(f.status);
       where.push(`COALESCE(r.override_status, r.status) = $${args.length}`);
@@ -62,11 +76,11 @@ export function reviewRoutes(deps: AppDeps): Router {
       where.push(`r.risk = $${args.length}`);
     }
     if (f.needs_confirmation === 'true') where.push('r.needs_confirmation AND r.confirmed_at IS NULL AND r.override_status IS NULL');
-    const rows = await db.query<RunRow & { legal_name: string; trade_name: string | null }>(
+    const rows = /** @type {Array<RunRow & { legal_name: string, trade_name: string | null }>} */ (await db.query(
       `SELECT r.*, m.legal_name, m.trade_name FROM runs r JOIN merchants m ON m.id = r.merchant_id
        ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY r.started_at DESC LIMIT 200`,
       args,
-    );
+    ));
     res.json({
       runs: rows.map((run) => ({
         id: run.id,
@@ -85,7 +99,7 @@ export function reviewRoutes(deps: AppDeps): Router {
 
   // Counted in the database, so the dashboard stays fast however many runs there are.
   r.get('/review/stats', staff, async (_req, res) => {
-    const s = (await db.one<Record<string, number>>(
+    const s = /** @type {Record<string, number>} */ (await db.one(
       `SELECT
          COUNT(*)::int AS runs,
          COUNT(*) FILTER (WHERE COALESCE(override_status, status) = 'APPROVED')::int AS approved,
@@ -96,16 +110,16 @@ export function reviewRoutes(deps: AppDeps): Router {
          COUNT(*) FILTER (WHERE run_number = 1 AND status = 'APPROVED')::int AS "firstRunApproved",
          (SELECT COUNT(*)::int FROM merchants) AS merchants
        FROM runs WHERE status <> 'running'`,
-    ))!;
+    ));
     const { firstRunApproved, merchants, ...counts } = s;
     // Queue depth tells operators when to add workers.
-    res.json({ ...counts, firstTimeRight: merchants ? firstRunApproved! / merchants : 0, queue: await queueStats(db) });
+    res.json({ ...counts, firstTimeRight: merchants ? firstRunApproved / merchants : 0, queue: await queueStats(db) });
   });
 
   r.get('/review/merchants/:id', staff, async (req, res) => {
-    const m = await db.one<MerchantRow>('SELECT * FROM merchants WHERE id = $1', [String(req.params.id)]);
+    const m = /** @type {MerchantRow | undefined} */ (await db.one('SELECT * FROM merchants WHERE id = $1', [String(req.params.id)]));
     if (!m) throw notFound();
-    const runs = await db.query<RunRow>('SELECT * FROM runs WHERE merchant_id = $1 ORDER BY run_number', [m.id]);
+    const runs = /** @type {RunRow[]} */ (await db.query('SELECT * FROM runs WHERE merchant_id = $1 ORDER BY run_number', [m.id]));
     res.json({
       merchant: { id: m.id, legalName: m.legal_name, tradeName: m.trade_name, entityType: m.entity_type, state: m.state, activatedAt: m.activated_at },
       runs: runs.map((run) => ({ id: run.id, runNumber: run.run_number, status: effectiveStatus(run), risk: run.risk, startedAt: run.started_at })),
@@ -118,12 +132,12 @@ export function reviewRoutes(deps: AppDeps): Router {
     const user = currentUser(res);
     const confirmed = await db.tx(async (t) => {
       // A conditional update: if two reviewers click at once, exactly one succeeds.
-      const run = await t.one<{ status: string; merchant_id: string }>(
+      const run = /** @type {{ status: string, merchant_id: string } | undefined} */ (await t.one(
         `UPDATE runs SET confirmed_by = $1, confirmed_at = now()
          WHERE id = $2 AND needs_confirmation AND confirmed_at IS NULL AND override_status IS NULL AND status IN ('APPROVED', 'REJECTED')
          RETURNING status, merchant_id`,
         [user.id, runId],
-      );
+      ));
       if (!run) return false;
       if (run.status === 'APPROVED') await t.query('UPDATE merchants SET activated_at = now() WHERE id = $1', [run.merchant_id]);
       await audit(t, user.id, 'confirm', 'run', runId, { status: run.status });
@@ -158,11 +172,12 @@ export function reviewRoutes(deps: AppDeps): Router {
 
   const messageBody = z.object({ subject: z.string().trim().min(1).max(200), body: z.string().trim().min(1).max(3000) });
 
-  const getMessage = (id: string) =>
-    db.one<{ id: string; run_id: string; status: string; subject_draft: string; body_draft: string }>('SELECT * FROM messages WHERE id = $1', [id]);
+  /** @param {string} id */
+  const getMessage = (id) =>
+    db.one('SELECT * FROM messages WHERE id = $1', [id]);
 
   r.put('/messages/:id', staff, async (req, res) => {
-    const msg = await getMessage(String(req.params.id));
+    const msg = /** @type {{ id: string, run_id: string } | undefined} */ (await getMessage(String(req.params.id)));
     if (!msg) throw notFound();
     const { subject, body } = parse(messageBody, req.body);
     const updated = await db.one("UPDATE messages SET subject_draft = $1, body_draft = $2 WHERE id = $3 AND status = 'draft' RETURNING id", [subject, body, msg.id]);
@@ -171,13 +186,16 @@ export function reviewRoutes(deps: AppDeps): Router {
   });
 
   r.post('/messages/:id/send', staff, async (req, res) => {
-    const msg = await getMessage(String(req.params.id));
+    const msg = /** @type {{ id: string, run_id: string, status: string, subject_draft: string, body_draft: string } | undefined} */ (
+      await getMessage(String(req.params.id))
+    );
     if (!msg) throw notFound();
     if (msg.status !== 'draft') throw new HttpError(409, 'already_sent', 'This message has already been sent.');
-    const run = (await getRun(db, msg.run_id))!;
-    const items: ActionItem[] = run.action_items;
+    const run = /** @type {RunRow} */ (await getRun(db, msg.run_id));
+    /** @type {ActionItem[]} */
+    const items = run.action_items;
     // The verifier runs again on the (possibly edited) text. Coverage is the reviewer's call, so only safety rules apply.
-    const v = verifyMessage({ subject: msg.subject_draft, body: msg.body_draft, coveredActionIds: items.map((i) => i.id) }, items, effectiveStatus(run) as Status);
+    const v = verifyMessage({ subject: msg.subject_draft, body: msg.body_draft, coveredActionIds: items.map((i) => i.id) }, items, /** @type {Status} */ (effectiveStatus(run)));
     const problems = v.problems.filter((p) => !p.startsWith('body is shorter'));
     if (problems.length) throw new HttpError(422, 'message_check_failed', 'The message failed the safety check.', problems);
     const user = currentUser(res);

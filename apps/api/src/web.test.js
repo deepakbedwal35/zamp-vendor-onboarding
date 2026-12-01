@@ -3,10 +3,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import request from 'supertest';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { createApp } from './app';
-import { closeTemplate, makeTestApp, type TestApp } from './test/harness';
+import { createApp } from './app.js';
+import { closeTemplate, makeTestApp } from './test/harness.js';
 
-let t: TestApp;
+/** @type {import('./test/harness.js').TestApp} */
+let t;
 beforeEach(async () => {
   t = await makeTestApp();
 });
@@ -14,7 +15,7 @@ afterEach(() => t.close());
 afterAll(closeTemplate);
 
 /** A fake built web app, like the one `vite build` writes to apps/web/dist. */
-function fakeDist(): string {
+function fakeDist() {
   const dir = mkdtempSync(join(tmpdir(), 'onboard-web-'));
   mkdirSync(join(dir, 'assets'));
   writeFileSync(join(dir, 'index.html'), '<!doctype html><div id="root"></div>');

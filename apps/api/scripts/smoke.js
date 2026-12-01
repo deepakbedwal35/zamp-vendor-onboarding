@@ -5,11 +5,22 @@
  *
  *   SMOKE_BASE_URL=http://localhost:4000 SEED_REVIEWER_PASSWORD=... npm run smoke -w @onboard/api
  */
-import { download, post, send, Session, waitForDecision, type Sample, type SampleListItem } from './client';
+import { download, post, send, Session, waitForDecision } from './client.js';
+
+/**
+ * @typedef {import('./client.js').Sample} Sample
+ * @typedef {import('./client.js').SampleListItem} SampleListItem
+ */
 
 const REVIEWER = { email: 'reviewer@payvora.example', password: process.env.SEED_REVIEWER_PASSWORD ?? '' };
 
-async function submit(s: Session, form: unknown, docs: { docType: string; url: string }[]): Promise<string> {
+/**
+ * @param {Session} s
+ * @param {unknown} form
+ * @param {{ docType: string, url: string }[]} docs
+ * @returns {Promise<string>}
+ */
+async function submit(s, form, docs) {
   const runId = await send(s, form, await download(s, docs));
   await waitForDecision(s, runId);
   return runId;
@@ -18,30 +29,38 @@ async function submit(s: Session, form: unknown, docs: { docType: string; url: s
 async function main() {
   const reviewer = new Session();
   await reviewer.json('/api/auth/login', post(REVIEWER));
-  const { scenarios } = await reviewer.json<{ scenarios: SampleListItem[] }>('/api/samples');
+  const { scenarios } = /** @type {{ scenarios: SampleListItem[] }} */ (await reviewer.json('/api/samples'));
   if (scenarios.length === 0) throw new Error('No scenarios: is DEMO_MODE on and samples/scenarios.json present?');
 
   let failures = 0;
-  const line = (key: string, expected: string, actual: string, ok: boolean, ms: number) => {
+  /**
+   * @param {string} key
+   * @param {string} expected
+   * @param {string} actual
+   * @param {boolean} ok
+   * @param {number} ms
+   */
+  const line = (key, expected, actual, ok, ms) => {
     if (!ok) failures++;
     console.log(`${ok ? 'PASS' : 'FAIL'}  ${key.padEnd(12)} expected ${expected.padEnd(32)} got ${actual.padEnd(32)} ${ms} ms`);
   };
-  const summary = (r: { status: string; risk: string; needsConfirmation: boolean }) => `${r.status}/${r.risk}/${r.needsConfirmation ? 'confirm' : 'auto'}`;
+  /** @param {{ status: string, risk: string, needsConfirmation: boolean }} r */
+  const summary = (r) => `${r.status}/${r.risk}/${r.needsConfirmation ? 'confirm' : 'auto'}`;
 
   for (const sc of scenarios) {
     const merchant = new Session();
     await merchant.json('/api/auth/signup', post({ email: `smoke-${sc.key.toLowerCase()}-${Date.now()}@example.com`, password: 'smoke-test-pass' }));
-    const sample = await merchant.json<Sample>(`/api/samples/${sc.key}`);
+    const sample = /** @type {Sample} */ (await merchant.json(`/api/samples/${sc.key}`));
     const started = Date.now();
     const runId = await submit(merchant, sample.form, sample.documents);
-    const r = await reviewer.json<{ status: string; risk: string; needsConfirmation: boolean }>(`/api/runs/${runId}`);
+    const r = /** @type {{ status: string, risk: string, needsConfirmation: boolean }} */ (await reviewer.json(`/api/runs/${runId}`));
     const want = sc.expected ? `${sc.expected.status}/${sc.expected.risk}/${sc.expected.needs_confirmation ? 'confirm' : 'auto'}` : '(none)';
     line(sc.key, want, summary(r), !sc.expected || summary(r) === want, Date.now() - started);
 
     if (sample.followupDocuments.length) {
       const t0 = Date.now();
       const run2 = await submit(merchant, sample.form, sample.followupDocuments);
-      const r2 = await reviewer.json<{ status: string; risk: string; needsConfirmation: boolean }>(`/api/runs/${run2}`);
+      const r2 = /** @type {{ status: string, risk: string, needsConfirmation: boolean }} */ (await reviewer.json(`/api/runs/${run2}`));
       line(`${sc.key} resubmit`, 'APPROVED/LOW/auto', summary(r2), summary(r2) === 'APPROVED/LOW/auto', Date.now() - t0);
     }
   }
