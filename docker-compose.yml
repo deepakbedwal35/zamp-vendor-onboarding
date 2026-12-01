@@ -65,7 +65,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.api
-    command: ["node", "--import", "tsx", "apps/api/src/worker-main.ts"]
+    command: ["node", "apps/api/src/worker-main.js"]
     environment:
       <<: *api-env
       WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-4}
