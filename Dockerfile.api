@@ -33,4 +33,4 @@ ENV WEB_DIST_DIR=/app/frontend/dist
 USER node
 EXPOSE 4000
 # node (not npm) is PID 1, so SIGTERM reaches the app and it shuts down gracefully.
-CMD ["node", "backend/api/src/index.js"]
+CMD ["node", "backend/api/src/server.js"]

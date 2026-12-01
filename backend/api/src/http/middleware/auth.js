@@ -1,31 +1,16 @@
-import bcrypt from 'bcryptjs';
+// Session cookie and role-guard middleware for Express routes (used by http/app.js and routes).
 import jwt from 'jsonwebtoken';
-import { newId } from './db/database.js';
 
 /**
  * @typedef {import('express').NextFunction} NextFunction
  * @typedef {import('express').Request} Request
  * @typedef {import('express').Response} Response
- * @typedef {import('./types.js').Config} Config
- * @typedef {import('./types.js').Db} Db
- * @typedef {import('./types.js').Role} Role
- * @typedef {import('./types.js').SessionUser} SessionUser
+ * @typedef {import('../../types.js').Config} Config
+ * @typedef {import('../../types.js').Role} Role
+ * @typedef {import('../../types.js').SessionUser} SessionUser
  */
 
 export const SESSION_COOKIE = 'onboardcheck_session';
-
-/**
- * @param {string} password
- * @returns {Promise<string>}
- */
-export const hashPassword = (password) => bcrypt.hash(password, 10);
-
-/**
- * @param {string} password
- * @param {string} hash
- * @returns {Promise<boolean>}
- */
-export const verifyPassword = (password, hash) => bcrypt.compare(password, hash);
 
 /**
  * @param {Response} res
@@ -91,28 +76,3 @@ export function requireRole(...roles) {
  * @returns {SessionUser}
  */
 export const currentUser = (res) => res.locals.user;
-
-/**
- * Create the demo reviewer and admin accounts if passwords are configured (synthetic accounts only).
- * @param {Db} db
- * @param {Config} config
- * @returns {Promise<void>}
- */
-export async function seedStaffAccounts(db, config) {
-  /** @type {Array<[string, Role, string]>} */
-  const staff = [
-    ['reviewer@payvora.example', 'reviewer', config.seed.reviewerPassword],
-    ['admin@payvora.example', 'admin', config.seed.adminPassword],
-  ];
-  for (const [email, role, password] of staff) {
-    if (!password) {
-      if (config.env !== 'test') console.warn(`[seed] ${role} account not created: set SEED_${role.toUpperCase()}_PASSWORD in .env`);
-      continue;
-    }
-    if (await db.one('SELECT 1 FROM users WHERE email = $1', [email])) continue;
-    // ON CONFLICT: several API/worker copies may start at the same moment; only one insert wins, the rest do nothing.
-    await db.query('INSERT INTO users (id, email, password_hash, role) VALUES ($1, $2, $3, $4) ON CONFLICT (email) DO NOTHING', [
-      newId(), email, await hashPassword(password), role,
-    ]);
-  }
-}

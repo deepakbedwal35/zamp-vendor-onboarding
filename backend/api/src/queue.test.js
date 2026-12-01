@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { claimJob, requeueStale } from './queue.js';
+import { claimJob, requeueStale } from './jobs/queue.js';
 import { closeTemplate, login, makeTestApp, newMerchant, REVIEWER, submit } from './test/harness.js';
 import { FORMS } from './test/scenarios.js';
 

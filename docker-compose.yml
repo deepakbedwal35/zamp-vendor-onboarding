@@ -65,7 +65,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.api
-    command: ["node", "backend/api/src/worker-main.js"]
+    command: ["node", "backend/api/src/worker.js"]
     environment:
       <<: *api-env
       WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-4}

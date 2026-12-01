@@ -1,4 +1,4 @@
-import { AiUnavailableError } from '../ai/client.js';
+import { AiUnavailableError } from '../clients/ai.js';
 
 /**
  * @typedef {import('@onboard/rules').ActionItem} ActionItem

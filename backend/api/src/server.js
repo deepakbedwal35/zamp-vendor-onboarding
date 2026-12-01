@@ -1,9 +1,10 @@
-import { HttpAiClient } from './ai/client.js';
-import { createApp } from './app.js';
-import { seedStaffAccounts } from './auth.js';
-import { loadConfig, loadEnvFile } from './config.js';
+// API server entrypoint: loads config, opens Postgres, seeds staff, and starts Express + optional worker.
+import { HttpAiClient } from './clients/ai.js';
+import { loadConfig, loadEnvFile } from './config/index.js';
 import { openDatabase } from './db/database.js';
-import { Worker } from './worker.js';
+import { createApp } from './http/app.js';
+import { Worker } from './jobs/worker.js';
+import { seedStaffAccounts } from './services/auth.js';
 
 loadEnvFile();
 const config = loadConfig(process.env);

@@ -1,16 +1,17 @@
+// Express application factory: security headers, JSON/cookie/session middleware, API routes, and static web serving (used by server.js and tests).
 import { join, resolve } from 'node:path';
 import cookieParser from 'cookie-parser';
 import express from 'express';
 import helmet from 'helmet';
-import { readSession } from './auth.js';
-import { errorHandler } from './http.js';
+import { readSession } from './middleware/auth.js';
+import { errorHandler } from './middleware/error.js';
 import { adminRoutes, sampleRoutes } from './routes/admin.js';
 import { applicationRoutes } from './routes/applications.js';
 import { authRoutes } from './routes/auth.js';
 import { reviewRoutes } from './routes/review.js';
 
 /**
- * @typedef {import('./types.js').AppDeps} AppDeps
+ * @typedef {import('../types.js').AppDeps} AppDeps
  */
 
 /**

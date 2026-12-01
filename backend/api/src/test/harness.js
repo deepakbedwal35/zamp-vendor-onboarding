@@ -1,10 +1,10 @@
 import { PGlite } from '@electric-sql/pglite';
 import request from 'supertest';
-import { createApp } from '../app.js';
-import { seedStaffAccounts } from '../auth.js';
-import { loadConfig } from '../config.js';
+import { loadConfig } from '../config/index.js';
 import { migrate } from '../db/database.js';
-import { Worker } from '../worker.js';
+import { createApp } from '../http/app.js';
+import { Worker } from '../jobs/worker.js';
+import { seedStaffAccounts } from '../services/auth.js';
 import { FakeAi } from './fake-ai.js';
 import { pgliteDb } from './pglite.js';
 import { pdf, scriptScenarios } from './scenarios.js';

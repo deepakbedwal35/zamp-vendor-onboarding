@@ -22,7 +22,7 @@ databases:
 
 services:
   # The API, the built web app and a queue worker in one service: free plans have no background workers.
-  # To scale out, set RUN_WORKER=false here and add worker services running backend/api/src/worker-main.js.
+  # To scale out, set RUN_WORKER=false here and add worker services running backend/api/src/worker.js.
   - type: web
     name: onboardcheck
     runtime: docker

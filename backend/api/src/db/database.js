@@ -1,3 +1,4 @@
+// Postgres connection pool, transaction wrapper, and SQL migration runner (used by entrypoints, repositories, and tests).
 import { randomUUID } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -94,27 +95,3 @@ export async function migrate(db) {
 
 /** @returns {string} */
 export const newId = () => randomUUID();
-
-/**
- * @param {Db} db
- * @param {string | null} actorUserId
- * @param {string} action
- * @param {string} entity
- * @param {string | null} entityId
- * @param {Record<string, unknown>} [details]
- * @returns {Promise<void>}
- */
-export async function audit(db, actorUserId, action, entity, entityId, details = {}) {
-  await db.query('INSERT INTO audit_events (id, actor_user_id, action, entity, entity_id, details) VALUES ($1, $2, $3, $4, $5, $6)', [
-    newId(), actorUserId, action, entity, entityId, JSON.stringify(details),
-  ]);
-}
-
-/**
- * @param {Db} db
- * @returns {Promise<boolean>}
- */
-export async function isAiEnabled(db) {
-  const row = await db.one("SELECT value FROM settings WHERE key = 'ai_enabled'");
-  return row?.value !== 'false';
-}

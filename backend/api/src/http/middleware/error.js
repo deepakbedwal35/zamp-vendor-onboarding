@@ -1,3 +1,4 @@
+// HTTP error class, Zod request parser, and Express error-handler middleware (used by controllers, services, and app.js).
 import multer from 'multer';
 
 /**

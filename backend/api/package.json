@@ -4,9 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "node --watch src/index.js",
-    "start": "node src/index.js",
-    "worker": "node src/worker-main.js",
+    "dev": "node --watch src/server.js",
+    "start": "node src/server.js",
+    "worker": "node src/worker.js",
     "test": "vitest run",
     "smoke": "node scripts/smoke.js",
     "burst": "node scripts/burst.js"

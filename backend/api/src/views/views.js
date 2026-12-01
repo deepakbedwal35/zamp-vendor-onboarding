@@ -1,12 +1,17 @@
+// Response view mappers for merchant-safe and reviewer run views (used by services).
 import { maskAccount, maskGstin, maskPan } from '@onboard/rules';
+import { listRunDocumentsForReview, listRunDocumentsSummary } from '../repositories/documents.js';
+import { findMerchantById } from '../repositories/merchants.js';
+import { findMessageByRunId } from '../repositories/messages.js';
+import { listAiCalls, listRunHistory, listRunSteps } from '../repositories/runs.js';
 
 /**
  * @typedef {import('@onboard/rules').Check} Check
  * @typedef {import('@onboard/rules').MerchantForm} MerchantForm
- * @typedef {import('./types.js').Db} Db
- * @typedef {import('./types.js').MerchantRow} MerchantRow
- * @typedef {import('./types.js').MerchantState} MerchantState
- * @typedef {import('./types.js').RunRow} RunRow
+ * @typedef {import('../types.js').Db} Db
+ * @typedef {import('../types.js').MerchantRow} MerchantRow
+ * @typedef {import('../types.js').MerchantState} MerchantState
+ * @typedef {import('../types.js').RunRow} RunRow
  */
 
 /**
@@ -54,13 +59,6 @@ const DECISION_STATUS = {
 };
 
 /**
- * @param {Db} db
- * @param {string} id
- * @returns {Promise<RunRow | undefined>}
- */
-export const getRun = (db, id) => db.one('SELECT * FROM runs WHERE id = $1', [id]);
-
-/**
  * What the merchant is allowed to see. Fraud signals and risk levels are never shown (spec §12, decision D6).
  * @param {RunRow} r
  * @param {boolean} messageSent
@@ -85,31 +83,18 @@ export function merchantState(r, messageSent) {
 
 /**
  * @param {Db} db
- * @param {string} runId
- * @returns {Promise<MessageRow | undefined>}
- */
-const messageFor = (db, runId) => db.one('SELECT * FROM messages WHERE run_id = $1', [runId]);
-
-/**
- * @param {Db} db
  * @param {RunRow} r
  */
 export async function merchantRunView(db, r) {
-  const message = await messageFor(db, r.id);
+  const message = await findMessageByRunId(db, r.id);
   const sent = message?.status === 'sent';
   const state = merchantState(r, sent);
   const showChecklist = state === 'action_needed' && !r.has_fraud_signal && r.override_status === null;
-  const documents = /** @type {Array<{ id: string, doc_type: string, filename: string }>} */ (await db.query(
-    'SELECT id, doc_type, filename FROM documents WHERE run_id = $1 ORDER BY doc_type',
-    [r.id],
-  ));
+  const documents = await listRunDocumentsSummary(db, r.id);
   // Merchants see each stage and every check that did not pass, with its reason, so fixable problems are clear.
   // Decision D6 still holds: fraud-signal checks are left out of the merchant view entirely (they don't count
   // as passed or failed), so a fraudster never learns which check caught them. Risk and check ids stay hidden.
-  const steps = /** @type {Array<{ stage: string, status: string, checks: Check[], started_at: Date, finished_at: Date | null }>} */ (await db.query(
-    'SELECT stage, status, checks, started_at, finished_at FROM run_steps WHERE run_id = $1 ORDER BY seq',
-    [r.id],
-  ));
+  const steps = await listRunSteps(db, r.id);
   return {
     id: r.id,
     runNumber: r.run_number,
@@ -173,21 +158,12 @@ function maskExtracted(docType, extracted) {
  * @param {RunRow} r
  */
 export async function reviewerRunView(db, r) {
-  const merchant = /** @type {MerchantRow} */ (await db.one('SELECT * FROM merchants WHERE id = $1', [r.merchant_id]));
-  const steps = /** @type {Array<{ stage: string, seq: number, status: string, checks: Check[], started_at: Date, finished_at: Date | null }>} */ (await db.query(
-    'SELECT stage, seq, status, checks, started_at, finished_at FROM run_steps WHERE run_id = $1 ORDER BY seq',
-    [r.id],
-  ));
-  const documents = /** @type {Array<{ id: string, doc_type: string, filename: string, is_scanned: boolean | null, hidden_text_found: boolean | null, extracted: { fields?: Record<string, { value: string | null, confidence: number }> } | null }>} */ (await db.query(
-    'SELECT id, doc_type, filename, is_scanned, hidden_text_found, extracted FROM documents WHERE run_id = $1 ORDER BY doc_type',
-    [r.id],
-  ));
-  const message = await messageFor(db, r.id);
-  const history = /** @type {Array<{ id: string, run_number: number, status: string, override_status: string | null, started_at: Date }>} */ (await db.query(
-    'SELECT id, run_number, status, override_status, started_at FROM runs WHERE merchant_id = $1 ORDER BY run_number',
-    [r.merchant_id],
-  ));
-  const aiCalls = await db.query('SELECT task, model, prompt_version, latency_ms, ok, error FROM ai_calls WHERE run_id = $1 ORDER BY created_at', [r.id]);
+  const merchant = /** @type {MerchantRow} */ (await findMerchantById(db, r.merchant_id));
+  const steps = await listRunSteps(db, r.id);
+  const documents = await listRunDocumentsForReview(db, r.id);
+  const message = await findMessageByRunId(db, r.id);
+  const history = await listRunHistory(db, r.merchant_id);
+  const aiCalls = await listAiCalls(db, r.id);
   return {
     id: r.id,
     runNumber: r.run_number,

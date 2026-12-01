@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import request from 'supertest';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { createApp } from './app.js';
+import { createApp } from './http/app.js';
 import { closeTemplate, makeTestApp } from './test/harness.js';
 
 /** @type {import('./test/harness.js').TestApp} */
