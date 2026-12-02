@@ -1,0 +1,45 @@
+# CI: lint, tests and build on every push and pull request.
+# Runs fully offline in mock mode (AI_PROVIDER=mock): no API keys, no secrets, no database server
+# (the API tests use PGlite, an in-process Postgres).
+#
+# Render deploys main only after these checks pass (autoDeployTrigger: checksPass in render.yaml),
+# so a red build never reaches the demo.
+
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  AI_PROVIDER: mock
+
+jobs:
+  web-and-api:
+    name: Lint, test and build (JS)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+
+  ai-service:
+    name: Test AI service (Python)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend/ai-service
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --locked
+      - run: uv run pytest -q

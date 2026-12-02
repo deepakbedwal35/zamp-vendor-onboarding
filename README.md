@@ -169,7 +169,7 @@ A longer walkthrough, including a five-minute demo script:
 | Data | PostgreSQL 17, plain SQL migrations | Nothing is ever deleted — foreign keys restrict, so the audit trail stays whole |
 | AI service | Python FastAPI, Groq with a Gemini fallback and a mock | Isolated: it holds the only model keys and has no database access |
 | Tests | Vitest, Supertest, PGlite, pytest | Real Postgres in-process, so no database server is needed for tests or CI |
-| Delivery | Render Blueprint, auto-deploy on push to `main`; Docker Compose locally | One file (`render.yaml`) describes the whole deployment |
+| Delivery | GitHub Actions CI, then Render auto-deploy; Docker Compose locally | Render deploys `main` only after CI passes, so a red build never reaches the demo |
 
 Architecture and the decisions behind it: [docs/03-design.md](docs/03-design.md).
 Annotated file tree: [docs/project-structure.md](docs/project-structure.md).
