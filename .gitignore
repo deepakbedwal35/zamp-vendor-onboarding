@@ -1,0 +1,25 @@
+# Dependencies
+node_modules/
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Build & test outputs
+dist/
+coverage/
+.vite/
+.vitest-cache/
+.coverage
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Logs & OS files
+*.log
+.DS_Store
+
+# Documentation (kept locally, not pushed)
+docs/
