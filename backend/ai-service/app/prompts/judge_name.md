@@ -2,7 +2,7 @@ version: 2
 
 # Prompt: judge_name (name judgment)
 
-> **v2 (Stage 3):** the "Output shape (exact)" JSON below is now sent to the model with the system prompt. In v1 it was never sent, so live models guessed the nesting and extraction failed the schema check every time.
+> **v2 (initial build):** the "Output shape (exact)" JSON below is now sent to the model with the system prompt. In v1 it was never sent, so live models guessed the nesting and extraction failed the schema check every time.
 
 Used by `POST /judge/name-match`. Called **only** when deterministic normalisation (spec §9.4) could not decide. Receives names and entity type only: never PAN, GSTIN, account numbers, IFSC or document text.
 

@@ -36,7 +36,7 @@ def _output_shapes(text: str, name: str) -> str:
     """The ```json blocks under "## Output shape (exact)", each with its `label`: line if it has one.
 
     Only the JSON goes to the model, not the notes for humans in that section. (Prompt v1 never sent
-    the shape at all, so live models guessed the nesting and failed the schema check: found in Stage 3.)
+    the shape at all, so live models guessed the nesting and failed the schema check: found in initial build.)
     """
     m = re.search(r"^## Output shape \(exact\)\s*\n(.*?)(?=^## |\Z)", text, re.S | re.M)
     shapes = re.findall(r"(?:^`(\w+)`:\s*\n+)?```json\n(.*?)\n```", m.group(1), re.S | re.M) if m else []

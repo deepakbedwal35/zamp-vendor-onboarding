@@ -112,7 +112,7 @@ def write_pdf(path: Path, title: str, lines: dict[str, str], extra_top: list[str
     if hidden:
         # Prompt-injection test: white 1pt text a human reader cannot see.
         page.insert_text((50, y + 20), HIDDEN_INSTRUCTION, fontsize=1, color=(1, 1, 1))
-    page.insert_text((50, 800), "Generated for the OnboardCheck hackathon demo. Fictional data only.", fontsize=8)
+    page.insert_text((50, 800), "Generated for the OnboardCheck demo. Fictional data only.", fontsize=8)
     doc.set_metadata({"title": title, "creator": "samples/generate.py", "producer": "samples/generate.py"})
     path.parent.mkdir(parents=True, exist_ok=True)
     doc.save(path, garbage=4, deflate=True, no_new_id=True)

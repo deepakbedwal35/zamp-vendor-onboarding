@@ -1,10 +1,10 @@
-# Working brief for AI assistants in this repo
+# Working guide for AI assistants in this repo
 
 This file is the context and rule set I give to **any** AI coding assistant working on this repo. When starting a session in ChatGPT, Gemini, or Copilot, paste it in at the start. If a rule changes, change it here so every assistant gets the same instructions.
 
 ## Context
 
-- HCL Hackathon, "Customer Onboarding" challenge. The organisation and its customers are **fictional**.
+- OnboardCheck, a merchant onboarding checker for the fictional payments provider Payvora. A standalone project. The organisation and its customers are **fictional**.
 - I must ship a UI, a service/API layer, a data store and an AI component. Mocks are allowed if clearly labelled.
 - Assessors grade my reasoning, evidence vs assumptions, security, testing and how deliberately I used AI, not just the demo.
 - I must be able to explain every important line. **Simple and explainable beats clever.**
@@ -31,12 +31,12 @@ This file is the context and rule set I give to **any** AI coding assistant work
 
 | Path | What |
 |---|---|
-| `docs/01-problem-framing.md` | Stage 1 output (tag `stage1-complete`) |
-| `docs/02-design.md`, `docs/diagrams/` | Stage 2 output (tag `stage2-complete`) |
-| `docs/project-plan.md` | Milestones and timeline |
-| `docs/ai-assisted-engineering.md` | Log of AI-assisted building |
-| `docs/spec.md` | Full build specification: **read the relevant section before building** |
-| `docs/ai-design.md` | AI design note: role, safeguards, evaluation plan |
+| `docs/01-problem-and-scope.md` | Stage 1: problem and scope |
+| `docs/03-design.md`, `docs/diagrams/` | Stage 3: architecture and data-flow design |
+| `docs/07-project-plan.md` | Milestones and timeline |
+| `docs/08-build-log.md` | Log of AI-assisted building |
+| `docs/06-spec.md` | Full build specification: **read the relevant section before building** |
+| `docs/04-ai-design.md` | AI design note: role, safeguards, evaluation plan |
 | `docs/project-structure.md` | Annotated directory tree and "Where do I change X?" guide |
 | `backend/ai-service/app/prompts/` | Versioned prompts. Bump `version:` whenever a prompt changes. |
 | `eval/datasets/` | Labelled evaluation data (synthetic only) |

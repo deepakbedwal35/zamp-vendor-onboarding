@@ -1,28 +1,23 @@
 # OnboardCheck: merchant onboarding checks
 
-**Author: Deepak · HCL Hackathon (Customer Onboarding)**
+OnboardCheck, a merchant onboarding checker for the fictional payments provider Payvora. A standalone project.
 
-**Live demo:** https://onboardcheck-2hmd.onrender.com (synthetic data only; free hosting sleeps when idle, so the first load can take a minute)
+**Author:** Deepak ([deepakbedwal35](https://github.com/deepakbedwal35))
 
-> **Status:** ✅ Stages 1–4 complete: built, tested (including live models and the live deployment) and deployed. ⏳ Stage 5: presentation.
-> This README is updated at the end of every stage. Sections marked _TBD_ are filled in as stages finish, and none may remain at `hackathon-final`.
 
-## Stage checkpoints and deliverables
+## Documentation
 
-| Stage | Status | Tag | What it delivered |
-|---|---|---|---|
-| Setup (first 30 min) | ✅ Done | — | This README, [AGENTS.md](AGENTS.md) (rules for AI assistants), [.env.example](.env.example), [project plan](docs/project-plan.md) |
-| **1. Discover & Frame** | ✅ Done | [`stage1-complete`](https://github.com/shubham-alyan24/HCL_HACKATHON/tree/stage1-complete) | [Problem framing](docs/01-problem-framing.md) (3 candidates, evidence labels, selection, parked problems) · [Research notes](docs/research-notes.md) (10 sources) · [Current journey diagram](docs/diagrams/01-current-journey.png) · [Presentation outline](docs/presentation-outline.md) |
-| **2. Design** | ✅ Done | [`stage2-complete`](https://github.com/shubham-alyan24/HCL_HACKATHON/tree/stage2-complete) | [Design document](docs/02-design.md) (alternatives, journey, architecture, decisions, test approach) · [AI design note](docs/ai-design.md) · [Full spec](docs/spec.md) · [Project structure](docs/project-structure.md) · [Target journey](docs/diagrams/02-target-journey.png) and [architecture](docs/diagrams/03-architecture.png) diagrams · [Prompts](backend/ai-service/app/prompts/) · [Name-pair evaluation data](eval/datasets/name_pairs.csv) |
-| **3. Build** | ✅ Done | — | [`backend/rules`](backend/rules/src) (81 tests); the API with login, review routes and the 8-stage [pipeline](backend/api/src/pipeline/runPipeline.js) run by **queue workers** on **PostgreSQL** (42 tests); the [AI service](backend/ai-service/) with Groq, Gemini fallback and mock mode (73 tests); the [web app](frontend/) for merchants, reviewers and admins (11 tests); [Docker Compose](docker-compose.yml); [deployment](render.yaml) through GitHub Actions. **Live:** https://onboardcheck-2hmd.onrender.com |
-| **4. Test & Learn** | ✅ Done | — | [Test plan and results](docs/test-summary.md) (every scenario in 4 environments, including live models and the live deployment; what testing found and fixed) · [AI evaluation results](eval/results/latest.md) |
-| **5. Present** | ⏳ Now | `hackathon-final` | [Presentation outline](docs/presentation-outline.md), [live demo](https://onboardcheck-2hmd.onrender.com) |
+Project documentation is organised into seven stages in [`docs/README.md`](docs/README.md):
 
-## Author
-
-**Deepak** ([deepakbedwal35](https://github.com/deepakbedwal35))
-
-Project plan and milestones: [docs/project-plan.md](docs/project-plan.md).
+| Stage | Purpose | File |
+|---|---|---|
+| 1. Problem and scope | Problem statement, goals, scope, assumptions | [docs/01-problem-and-scope.md](docs/01-problem-and-scope.md) |
+| 2. Research | Domain research and regulatory sources | [docs/02-research.md](docs/02-research.md) |
+| 3. Design | Architecture, data flow, AI design, and API contracts | [docs/03-design.md](docs/03-design.md) · [docs/04-ai-design.md](docs/04-ai-design.md) · [docs/05-contracts.md](docs/05-contracts.md) |
+| 4. Specification and plan | Build specification and project milestones | [docs/06-spec.md](docs/06-spec.md) · [docs/07-project-plan.md](docs/07-project-plan.md) |
+| 5. Build | AI-assisted build log and codebase structure | [docs/08-build-log.md](docs/08-build-log.md) · [docs/project-structure.md](docs/project-structure.md) |
+| 6. Testing and evaluation | Test summary and AI evaluation results | [docs/09-testing-and-evaluation.md](docs/09-testing-and-evaluation.md) · [eval/results/latest.md](eval/results/latest.md) |
+| 7. Walkthrough and future work | Project walkthrough and demo script | [docs/10-walkthrough.md](docs/10-walkthrough.md) |
 
 ## Selected problem
 
@@ -30,7 +25,7 @@ Project plan and milestones: [docs/project-plan.md](docs/project-plan.md).
 
 > Payvora's onboarding reviewers find incomplete or inconsistent merchant applications by hand, and late. This delays activation for genuine merchants, and lets subtle mismatches slip through, such as payouts to an account the merchant doesn't own.
 
-Payment aggregators in India must do due diligence on the merchants they onboard (RBI, source S5). Full framing, evidence and assumptions: [docs/01-problem-framing.md](docs/01-problem-framing.md).
+Payment aggregators in India must do due diligence on the merchants they onboard (RBI, source S5). Full framing, evidence and assumptions: [docs/01-problem-and-scope.md](docs/01-problem-and-scope.md).
 
 ## Parked candidate problems
 
@@ -49,14 +44,14 @@ Payment aggregators in India must do due diligence on the merchants they onboard
 - **Merchants with fixable mistakes get an instant checklist** instead of an email loop.
 - **Fraud signals are never shown to merchants.**
 
-Design: [docs/02-design.md](docs/02-design.md) · Full specification: [docs/spec.md](docs/spec.md)
+Design: [docs/03-design.md](docs/03-design.md) · Full specification: [docs/06-spec.md](docs/06-spec.md)
 
 ## Technology stack
 
 | Layer | Choice | Why |
 |---|---|---|
-| User interface | React + TypeScript + Vite, Tailwind CSS | Fast to build, works on phones and laptops |
-| Service / API | Node.js + Express (TypeScript) | Accepts applications and queues them; reviewer actions |
+| User interface | React + Vite, Tailwind CSS | Fast to build, works on phones and laptops |
+| Service / API | Node.js + Express (JavaScript ESM) | Accepts applications and queues them; reviewer actions |
 | Queue workers | Same codebase (`npm run worker`) | Run the 8-stage pipeline; add more to handle more load |
 | Business rules | `backend/rules`: pure JavaScript functions | Deterministic, unit-tested; shared by the API and the browser |
 | Data store | PostgreSQL 17 with plain SQL migrations; also holds the PDFs and the job queue | Shared by every API and worker copy, so the system scales out (decision D13) |
@@ -84,7 +79,7 @@ npm run worker -w @onboard/api                      # terminals 2, 3, 4: one wor
 BURST_COUNT=30 DATABASE_URL=postgres://onboard:onboard-local-dev@localhost:5433/onboardcheck npm run burst -w @onboard/api
 ```
 
-Measured on a laptop with the mock AI: 30 simultaneous applications were accepted in 119 ms and all decided in 1.1 s, with the 3 workers sharing the jobs 12 / 10 / 8 and no job run twice. How each part scales: [docs/02-design.md](docs/02-design.md) §4. Where it goes next as traffic grows (load-balanced API copies, N workers, read replicas, Redis for caching and rate limits, object storage, several AI service copies): [future scaling architecture](docs/diagrams/04-future-scaling.png). That diagram is a plan, not built yet.
+Measured on a laptop with the mock AI: 30 simultaneous applications were accepted in 119 ms and all decided in 1.1 s, with the 3 workers sharing the jobs 12 / 10 / 8 and no job run twice. How each part scales: [docs/03-design.md](docs/03-design.md) §4. Where it goes next as traffic grows (load-balanced API copies, N workers, read replicas, Redis for caching and rate limits, object storage, several AI service copies): [future scaling architecture](docs/diagrams/04-future-scaling.png). That diagram is a plan, not built yet.
 
 **Everything in containers:** `docker compose --profile full up --build --scale worker=3`. CI builds this stack on every push, runs it with 2 workers, and plays every scenario plus a 20-application burst against it (the `stack` job). On Windows, prefix the build with `BUILDX_BAKE_ENTITLEMENTS_FS=0`: Docker's newer build engine mishandles Windows paths to Dockerfiles.
 
@@ -92,11 +87,11 @@ Measured on a laptop with the mock AI: 30 simultaneous applications were accepte
 
 ```bash
 npm test                                  # rules + API (Vitest; the API tests use PGlite, so no database server is needed)
-npm run lint && npm run typecheck
+npm run lint
 cd backend/ai-service && uv run pytest           # AI service (mock provider, no key needed)
 ```
 
-CI runs all of these on every push (`.github/workflows/ci.yml`), then starts the full stack in Docker with 2 workers and runs every scenario and a burst against it. The test approach and the scenarios that cover the core flow and out-of-path cases are in [docs/02-design.md](docs/02-design.md) §10. The test plan and results: [docs/test-summary.md](docs/test-summary.md).
+CI runs all of these on every push (`.github/workflows/ci.yml`), then starts the full stack in Docker with 2 workers and runs every scenario and a burst against it. The test approach and the scenarios that cover the core flow and out-of-path cases are in [docs/03-design.md](docs/03-design.md) §10. The test plan and results: [docs/09-testing-and-evaluation.md](docs/09-testing-and-evaluation.md).
 
 ## Deployment
 
@@ -106,14 +101,14 @@ The demo runs on Render (free plans), defined in [`render.yaml`](render.yaml):
 - **`onboardcheck-ai`**: the AI service.
 - **`onboardcheck-db`**: Postgres, reachable only from those services.
 
-**How a change reaches the demo:** push to `main` → CI (lint, tests, the full Docker stack with 2 workers) → only if CI passed, [`deploy.yml`](.github/workflows/deploy.yml) asks Render to deploy **that exact commit**, the AI service first, then the API.
+**How a change reaches the demo:** push to `main` → CI (lint, tests, the full Docker stack with 2 workers) → only if CI passed, GitHub Actions asks Render to deploy **that exact commit**, the AI service first, then the API.
 
 **One-time setup:**
 
 1. Render → New → **Blueprint** → choose this repo. When Render asks, type in `GROQ_API_KEY`, `GEMINI_API_KEY`, `SEED_REVIEWER_PASSWORD` and `SEED_ADMIN_PASSWORD`. `JWT_SECRET` and the internal token are generated by Render, so nobody ever sees them.
 2. In each service: Settings → **Deploy Hook** → copy it. In GitHub: Settings → Secrets and variables → Actions → add `RENDER_DEPLOY_HOOK_API` and `RENDER_DEPLOY_HOOK_AI`. Optionally add the variable `DEMO_URL`, the site's address, so the workflow checks it answers.
 
-Free services sleep when idle, so open the site a minute before presenting. Queued applications wait safely in Postgres while the service sleeps.
+Free services sleep when idle, so open the site a minute ahead of a demo. Queued applications wait safely in Postgres while the service sleeps.
 
 ## Implemented vs simulated
 
@@ -122,7 +117,7 @@ Free services sleep when idle, so open the site a minute before presenting. Queu
 | Business rules (formats, check digits, cross-checks, document checks, decision policy, message verifier) | **Implemented** | ✅ Done: 81 unit tests |
 | API (Express): queue a run, review, confirm, override, messages, admin switch | **Implemented** | ✅ Done: 37 tests (every scenario, the queue, access control, upload checks) |
 | Queue and workers: Postgres job queue (`SKIP LOCKED`), retries with backoff, recovery from a dead worker | **Implemented** | ✅ Done; 3 workers tested with a 30-application burst |
-| Web app (React) | **Implemented** | Skeleton; screens in Stage 3 |
+| Web app (React) | **Implemented** | ✅ Done (merchant, reviewer and admin screens) |
 | Data store | **Implemented** (PostgreSQL 17, plain SQL migrations) | ✅ Done |
 | Document file storage | **Simulated object storage**: PDFs are stored in Postgres, keyed by SHA-256; production would use S3 behind the same two functions | ✅ Done |
 | AI service (FastAPI) | **Implemented**: live Groq model with Gemini fallback, plus a **mock** provider for tests and CI | ✅ Done: all 7 scenarios pass end to end with **live Groq**; when Groq hit its rate limit (8 times in one run), Gemini answered every call |
@@ -134,7 +129,7 @@ Free services sleep when idle, so open the site a minute before presenting. Queu
 
 ## Assumptions
 
-Each assumption is labelled with its evidence in [docs/01-problem-framing.md](docs/01-problem-framing.md) and [docs/02-design.md](docs/02-design.md) §12.
+Each assumption is labelled with its evidence in [docs/01-problem-and-scope.md](docs/01-problem-and-scope.md) and [docs/03-design.md](docs/03-design.md) §12.
 
 - **Sector:** Payvora is a fictional payments provider; its customers are small merchants, mostly sole proprietors.
 - **In scope:** GST-registered merchants only. My research showed registration is only mandatory above a turnover threshold, so this is a scoping choice.
@@ -157,7 +152,7 @@ Each assumption is labelled with its evidence in [docs/01-problem-framing.md](do
 
 ## AI design note
 
-The full note is [docs/ai-design.md](docs/ai-design.md).
+The full note is [docs/04-ai-design.md](docs/04-ai-design.md).
 
 | Topic | Summary |
 |---|---|
@@ -173,7 +168,7 @@ The full note is [docs/ai-design.md](docs/ai-design.md).
 I work with AI coding assistants deliberately:
 
 - [AGENTS.md](AGENTS.md) holds the shared rules and context I give any AI assistant working in this repo.
-- [docs/ai-assisted-engineering.md](docs/ai-assisted-engineering.md) logs what I delegated, what context and limits I gave, how I checked the result, and what went wrong.
+- [docs/08-build-log.md](docs/08-build-log.md) logs what I delegated, what context and limits I gave, how I checked the result, and what went wrong.
 
 ## Data and secrets
 

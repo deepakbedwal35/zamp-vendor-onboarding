@@ -1,5 +1,5 @@
 """The model must be told the exact output shape. Prompt v1 never sent it, and live extraction failed
-the schema check on every document (found by the Stage 3 live end-to-end run)."""
+the schema check on every document (found by the initial live end-to-end run)."""
 
 import json
 

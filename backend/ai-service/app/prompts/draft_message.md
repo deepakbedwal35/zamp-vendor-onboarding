@@ -2,7 +2,7 @@ version: 2
 
 # Prompt: draft_message (merchant message)
 
-> **v2 (Stage 3):** the "Output shape (exact)" JSON below is now sent to the model with the system prompt. In v1 it was never sent, so live models guessed the nesting and extraction failed the schema check every time.
+> **v2 (initial build):** the "Output shape (exact)" JSON below is now sent to the model with the system prompt. In v1 it was never sent, so live models guessed the nesting and extraction failed the schema check every time.
 
 Used by `POST /draft-message` for PENDING or REJECTED runs. Receives only the merchant's first name, the status and the merchant-safe action items: never PAN, GSTIN, account numbers, fraud reasons or risk level. The draft goes to a reviewer, who edits and sends it.
 

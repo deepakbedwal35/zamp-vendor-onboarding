@@ -2,7 +2,7 @@ version: 2
 
 # Prompt: extract (document reading)
 
-> **v2 (Stage 3):** the "Output shape (exact)" JSON below is now sent to the model with the system prompt. In v1 it was never sent, so live models guessed the nesting and extraction failed the schema check every time.
+> **v2 (initial build):** the "Output shape (exact)" JSON below is now sent to the model with the system prompt. In v1 it was never sent, so live models guessed the nesting and extraction failed the schema check every time.
 
 Used by `POST /extract`. Hidden text has already been removed by code before this prompt is built. The extractor **never sees the form values**.
 
