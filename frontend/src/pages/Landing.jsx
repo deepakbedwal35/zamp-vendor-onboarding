@@ -242,7 +242,7 @@ function Stack() {
           ['Rules', 'A separate package of pure functions with no I/O and no AI. 141 unit tests.'],
           ['AI service', 'A small Python FastAPI service holding the only model keys, with a provider fallback chain and an offline mock. It has no database access.'],
           ['Data', 'PostgreSQL. Nothing is deleted: foreign keys restrict, so the audit trail stays whole.'],
-          ['Tests', '325 across the three languages, including every edge case above end to end.'],
+          ['Tests', '351 across the three languages, including every edge case above end to end, and a contract test on the real AI service responses.'],
         ].map(([k, v]) => (
           <div key={k} className="flex flex-wrap gap-x-3 border-b border-rule pb-2 last:border-0">
             <dt className="w-28 shrink-0 font-medium">{k}</dt>

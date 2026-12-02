@@ -1,6 +1,4 @@
-# backend/api/src/pipeline
+# pipeline
 
-8-stage onboarding verification pipeline runner and stage modules.
-Key files: `runPipeline.js` and `stages/01_intake.js`.. `08_merchant_message.js`.
-HTTP handling and queue polling do NOT belong here.
-Called by `jobs/worker.js`; uses `@ap/rules`, `clients/ai.js`, and `repositories/`.
+The nine-stage orchestrator. Each stage is persisted before the next begins, and a
+stage that cannot run is recorded as not run rather than omitted.

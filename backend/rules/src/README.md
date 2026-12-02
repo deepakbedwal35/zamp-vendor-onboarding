@@ -1,6 +1,6 @@
-# backend/rules/src
+# rules/src
 
-Pure rule functions, decision policy, message verifier, and unit tests.
-Key files: `runner.js`, `decision.js`, `documents.js`, `messages.js`, `names.js`, `gstin.js`, `types.js`.
-I/O, side effects, and AI client calls do NOT belong here.
-Exported via `index.js` to `backend/api` and `frontend`.
+Pure invoice-processing rules: no I/O, no AI, no clock except where one is passed in.
+Every decision the system makes is made here.
+
+**Every threshold lives in `policy.js`.** Nothing else hard-codes one.

@@ -1,6 +1,5 @@
-# backend/api/src/views
+# views
 
-Response mappers for merchant-safe and reviewer run views (enforcing D6 fraud masking).
-Key file: `views.js` (`merchantRunView`, `reviewerRunView`, `merchantState`, `maskForm`).
-SQL queries and route handlers do NOT belong here.
-Used by `services/applications.js` and `services/review.js`.
+The two response shapes: everything for an AP reviewer, and a deliberately narrower one
+for a vendor. The narrowing happens here, on the server, so reviewer-only data never
+reaches a vendor's browser.

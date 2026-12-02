@@ -1,6 +1,5 @@
-# backend/api/src/pipeline/stages
+# stages
 
-Individual pipeline stage implementations, numbered `01` through `08`.
-Key files: `01_intake.js` through `08_merchant_message.js`.
-Cross-stage orchestration belongs in `runPipeline.js`, NOT here.
-Called sequentially by `pipeline/runPipeline.js`.
+One file per stage, numbered in the order they run. Each returns Checks; the
+orchestrator persists them. The rules do the deciding — a stage only gathers what a
+rule needs and records what it answered.

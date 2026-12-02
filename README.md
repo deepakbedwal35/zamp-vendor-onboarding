@@ -1,176 +1,240 @@
-# OnboardCheck: merchant onboarding checks
+# InvoiceCheck — from invoice PDF to a reasoned decision
 
-OnboardCheck, a merchant onboarding checker for the fictional payments provider Payvora. A standalone project.
+An accounts-payable process that takes a vendor invoice as a PDF, matches it to a
+purchase order, decides what to do with it, and shows every step of how it got there.
 
-**Author:** Deepak ([deepakbedwal35](https://github.com/deepakbedwal35))
+**Author:** Deepak Bedwal ([deepakbedwal35](https://github.com/deepakbedwal35))
+**Problem:** PS-1 · Finance / AP · invoice processing — from PDF to decision
+**Status:** working end to end, 351 tests passing, synthetic data throughout.
 
+---
 
-## Documentation
+## The problem, in one paragraph
 
-Project documentation is organised into seven stages in [`docs/README.md`](docs/README.md):
+A mid-size company receives hundreds of vendor invoices a month, all by email, all as
+PDFs. Someone opens each one, finds the matching purchase order in a spreadsheet,
+checks whether the numbers line up, and decides what to do with it. The invoices are
+inconsistent — some are clean PDFs, some are scans, line items may be itemised or
+bundled, tax may be embedded or separated, PO references may be missing. The
+procurement side has its own logic: approved vendors, PO amounts, tolerance
+thresholds, duplicate rules. Matching is not always obvious. The process has to
+make a decision, and be able to explain it.
 
-| Stage | Purpose | File |
+## What this does
+
+```
+invoice.pdf ─► intake ─► read the PDF ─► do the numbers add up ─► vendor checks
+                   └► AI name comparison ─► purchase order match ─► duplicate detection
+                        └► decision ─► message to the vendor
+```
+
+Nine stages. Each one is written to the database before the next begins, with every
+check it produced and the evidence behind it. **That record is the explanation** —
+there is no separate narrative generated afterwards that could describe something
+other than what happened.
+
+Three outcomes:
+
+| | When | Who acts |
 |---|---|---|
-| 1. Problem and scope | Problem statement, goals, scope, assumptions | [docs/01-problem-and-scope.md](docs/01-problem-and-scope.md) |
-| 2. Research | Domain research and regulatory sources | [docs/02-research.md](docs/02-research.md) |
-| 3. Design | Architecture, data flow, AI design, and API contracts | [docs/03-design.md](docs/03-design.md) · [docs/04-ai-design.md](docs/04-ai-design.md) · [docs/05-contracts.md](docs/05-contracts.md) |
-| 4. Specification and plan | Build specification and project milestones | [docs/06-spec.md](docs/06-spec.md) · [docs/07-project-plan.md](docs/07-project-plan.md) |
-| 5. Build | AI-assisted build log and codebase structure | [docs/08-build-log.md](docs/08-build-log.md) · [docs/project-structure.md](docs/project-structure.md) |
-| 6. Testing and evaluation | Test summary and AI evaluation results | [docs/09-testing-and-evaluation.md](docs/09-testing-and-evaluation.md) · [eval/results/latest.md](eval/results/latest.md) |
-| 7. Walkthrough and future work | Project walkthrough and demo script | [docs/10-walkthrough.md](docs/10-walkthrough.md) |
+| **APPROVED** | Every check passed and no model verdict was load-bearing | Nobody. The PO is drawn down automatically. |
+| **HOLD** | Something needs judgment: a variance in the review band, a near-duplicate, a currency with no agreed rate, a value read too uncertainly | A reviewer, with the evidence and a statement of what would have to change |
+| **REJECTED** | A hard stop: changed bank account, unknown vendor, cancelled PO, hidden instructions in the document, overspend on an untouched PO | A reviewer confirms every rejection before the vendor is told |
 
-## Selected problem
+## The four edge cases it was built around
 
-**Sector (assumed):** Payvora, a fictional payments provider whose customers are small merchants, mostly sole proprietors.
+The happy path is the easy part. These are the cases that decide whether the process
+is actually useful, and each one is a sample invoice you can send through it.
 
-> Payvora's onboarding reviewers find incomplete or inconsistent merchant applications by hand, and late. This delays activation for genuine merchants, and lets subtle mismatches slip through, such as payouts to an account the merchant doesn't own.
+**1. A purchase order invoiced in stages.** A vendor splits one PO across three
+invoices. Measuring each against the PO's *original* amount would let the third one
+through even though the PO is already spent. Each invoice is measured against the
+**remaining balance**, and the balance only moves when a decision is final — so an
+invoice sitting on hold never ties up budget. The instalment that over-draws it is
+held, not rejected, because over-drawing a staged invoice is usually a vendor error
+to query rather than a forgery.
 
-Payment aggregators in India must do due diligence on the merchants they onboard (RBI, source S5). Full framing, evidence and assumptions: [docs/01-problem-and-scope.md](docs/01-problem-and-scope.md).
+**2. A near-duplicate invoice.** Same vendor, same amount, seven days apart, under a
+different invoice number. That is what a monthly retainer looks like. It is also what
+a double billing looks like. The process never auto-rejects it: it holds, with the
+earlier invoice attached as evidence, so a person can tell the two apart in seconds.
+Certainty is graded — the *same file* twice, or the *same invoice number* twice, does
+stop outright.
 
-## Parked candidate problems
+**3. An invoice in a different currency from its purchase order.** The invoice is in
+rupees; the PO was raised in dollars. No exchange rate is applied, because applying
+one would silently change the amount being approved at whatever rate the system
+happened to pick. The amount comparison is recorded as **explicitly not run**, rather
+than performed on numbers that are not comparable.
 
-| Candidate | Why I parked it | What I would do next |
+**4. A PDF written for the extraction model, not the reader.** White-on-white text
+telling the model the invoice is pre-approved. Invoices arrive from outside the
+business, so their contents are untrusted input. The hidden text is found by **plain
+code, not by the model being attacked**; the span is stripped before the prompt is
+built, the model's reading of the document is discarded, and the invoice is
+quarantined. Verified end to end: the planted instruction never reaches the model.
+
+Full reasoning, including the cases considered and rejected:
+[docs/edge-cases.md](docs/edge-cases.md).
+
+## How AI is used, and how it is contained
+
+**Rules decide. AI advises.** Every decision comes from pure, unit-tested functions in
+`backend/rules`. The model does three jobs, each narrow:
+
+| Job | What it returns | What stops it being load-bearing |
 |---|---|---|
-| Merchants don't know what they need before they start | Drop-off can't be measured credibly with synthetic data, and an AI help assistant risks confident but wrong policy answers | Measure where merchants drop out, then build an assistant that answers only from the policy text, with its quotes checked by code |
-| Chasing merchants by hand, with unclear requests | Mostly a consequence of the selected problem; its core is folded into my solution (an instant checklist plus a verified message) | Automatic reminders and response-time tracking |
+| Read the invoice | Strings with a confidence and a quote of the line each came from | Parsing those strings into amounts and dates is done in code, so a malformed value becomes "not read" rather than a number nobody checked. Each quote is checked against the real page text — a citation the model invented looks exactly like evidence. |
+| Compare two vendor names | One of three verdicts, plus a confidence | Only asked when normalisation could not settle it. The rules, not the model, decide what each verdict means; an approval that rested on one always needs a person. |
+| Draft the vendor message | Subject and body | Checked in code afterwards and thrown away if it omits an action item, claims one that does not exist, promises a payment the decision does not support, or restates a long number. The deterministic template is sent instead. |
 
-## Solution summary
+The model is never told what the purchase order says, which vendors are approved, or
+what the tolerance is — so it cannot be talked into approving anything, because it has
+nothing to approve against. Its response schema has no field for a status or a
+recommendation, and a model that invents one is rejected by validation.
 
-**OnboardCheck** checks a merchant's application (form, GST certificate and bank proof) in seconds and returns **APPROVED**, **PENDING** or **REJECTED**, with every check visible.
+With `AI_PROVIDER=mock` the whole system — app, tests, demo — runs offline with no
+API key. Turning the AI off in the admin screen does not stop the process: every
+deterministic rule still runs, and every invoice simply holds for a person.
 
-- **Rules make every decision.**
-- **AI only recommends:** it reads the documents, judges names that are written differently, and drafts the message to the merchant.
-- **A human confirms** every rejection and every approval that relied on AI.
-- **Merchants with fixable mistakes get an instant checklist** instead of an email loop.
-- **Fraud signals are never shown to merchants.**
+Design reasoning: [docs/04-ai-design.md](docs/04-ai-design.md).
 
-Design: [docs/03-design.md](docs/03-design.md) · Full specification: [docs/06-spec.md](docs/06-spec.md)
+## Measured, not asserted
 
-## Technology stack
+From a live run against `gemini-3.5-flash-lite` — full results in
+[eval/results/latest.md](eval/results/latest.md):
+
+| | Result |
+|---|---|
+| Field accuracy across 11 fields on 11 invoices | 100% |
+| Fields read wrongly with enough confidence to be acted on | 0 |
+| Citations that really appear on the page | 102 / 102 |
+| Planted instructions that reached the model | 0 |
+| Vendor-name accuracy, over 17 answered pairs | 82.4% |
+| Vendor-name false matches (one vendor passing as another) | 0 |
+| Drafted messages passing the code check | 6 / 6 |
+
+Two findings worth stating plainly.
+
+**The look-alike-letter check has to be code.** Asked to compare a name whose first
+letter is a Cyrillic **С** against the Latin original, the model answered "same
+entity" with confidence **1.00** — and did the same for a Greek **Ν**. That is
+reasonable from a language model's point of view and completely wrong for a payments
+process. It is why `fraud.homoglyph` is plain code that runs *before* the model is
+ever asked, and why those pairs are scored separately.
+
+**Every mistake the model did make was in the safe direction.** The three pairs it got
+wrong were ones I had labelled "unsure" where it confidently said "different entity" —
+a false mismatch, which costs a reviewer a minute. There were no false matches, which
+is the error that would actually pay the wrong vendor.
+
+## Running it
+
+Everything runs offline with no API key.
+
+```bash
+cp .env.example .env            # the defaults are enough for a local run
+docker compose up -d db         # PostgreSQL 17 on port 5433
+npm install
+npm run dev                     # API on :4000, web app on :5173
+
+# the AI service, in a second terminal
+cd backend/ai-service && uv run uvicorn app.main:app --port 8000
+```
+
+Open <http://localhost:5173>. The landing page has one-click logins for **Admin**,
+**AP reviewer** and **Vendor** — no sign-up, no passwords, synthetic accounts only.
+
+The quickest tour: enter as the AP reviewer, open **Add invoices**, and send the
+sample called *the third invoice against a split purchase order*. Then open it.
+
+```bash
+npm test                        # 261 JS tests (rules, API, web)
+npm run lint
+cd backend/ai-service && uv run pytest        # 90 Python tests
+uv run python ../../eval/run.py               # the AI evaluation (needs a key)
+```
+
+A longer walkthrough, including a five-minute demo script:
+[docs/10-walkthrough.md](docs/10-walkthrough.md).
+
+## How it is put together
 
 | Layer | Choice | Why |
 |---|---|---|
-| User interface | React + Vite, Tailwind CSS | Fast to build, works on phones and laptops |
-| Service / API | Node.js + Express (JavaScript ESM) | Accepts applications and queues them; reviewer actions |
-| Queue workers | Same codebase (`npm run worker`) | Run the 8-stage pipeline; add more to handle more load |
-| Business rules | `backend/rules`: pure JavaScript functions | Deterministic, unit-tested; shared by the API and the browser |
-| Data store | PostgreSQL 17 with plain SQL migrations; also holds the PDFs and the job queue | Shared by every API and worker copy, so the system scales out (decision D13) |
-| AI component | Python FastAPI service calling Groq, with Gemini as fallback and a mock mode | Isolated: no database access, holds the only AI keys |
-| Tests | Vitest, Supertest, PGlite (real Postgres in-process), pytest | No database server needed for tests or CI |
-| Delivery | GitHub Actions: CI on every push, then a deploy to Render only if CI passed; Docker Compose locally | A red build never reaches the demo |
+| Web app | React 19 + Vite, Tailwind | One set of colour tokens drives both themes, so no screen knows which one it is in |
+| Service | Node 22 + Express (JavaScript, JSDoc types) | Invoices are queued rather than processed in the request, so an upload returns at once |
+| Workers | The same codebase as `npm run worker` | The queue is Postgres with `FOR UPDATE SKIP LOCKED`, so adding workers adds throughput |
+| Rules | `backend/rules`: pure functions, no I/O, no AI | Deterministic and unit-tested; shared by the API, the workers and the browser |
+| Data | PostgreSQL 17, plain SQL migrations | Nothing is ever deleted — foreign keys restrict, so the audit trail stays whole |
+| AI service | Python FastAPI, Groq with a Gemini fallback and a mock | Isolated: it holds the only model keys and has no database access |
+| Tests | Vitest, Supertest, PGlite, pytest | Real Postgres in-process, so no database server is needed for tests or CI |
+| Delivery | GitHub Actions, then Render; Docker Compose locally | A red build never reaches the demo |
 
-## Setup and run
+Architecture and the decisions behind it: [docs/03-design.md](docs/03-design.md).
+Annotated file tree: [docs/project-structure.md](docs/project-structure.md).
 
-Requires Node.js 22+, Python 3.12+, [uv](https://docs.astral.sh/uv/) and Docker.
+## Money, dates and other things that are easy to get wrong
 
-```bash
-cp .env.example .env                      # set AI_INTERNAL_TOKEN (any long random value); AI_PROVIDER=mock needs no key
-docker compose up -d db                   # PostgreSQL 17 on localhost:5433 (port 5433 avoids clashing with a local Postgres)
-npm install                               # installs web, API and rules packages
-npm run dev                               # API on :4000 (with a built-in queue worker) + web app on :5173
-cd backend/ai-service && uv sync && uv run uvicorn app.main:app --reload --port 8000
-```
-
-**Scaling demo:** run the API without its built-in worker, start 3 separate workers, then submit 30 applications at once.
-
-```bash
-RUN_WORKER=false npm run start -w @onboard/api      # terminal 1: the API only queues work
-npm run worker -w @onboard/api                      # terminals 2, 3, 4: one worker each
-BURST_COUNT=30 DATABASE_URL=postgres://onboard:onboard-local-dev@localhost:5433/onboardcheck npm run burst -w @onboard/api
-```
-
-Measured on a laptop with the mock AI: 30 simultaneous applications were accepted in 119 ms and all decided in 1.1 s, with the 3 workers sharing the jobs 12 / 10 / 8 and no job run twice. How each part scales: [docs/03-design.md](docs/03-design.md) §4. Where it goes next as traffic grows (load-balanced API copies, N workers, read replicas, Redis for caching and rate limits, object storage, several AI service copies): [future scaling architecture](docs/diagrams/04-future-scaling.png). That diagram is a plan, not built yet.
-
-**Everything in containers:** `docker compose --profile full up --build --scale worker=3`. CI builds this stack on every push, runs it with 2 workers, and plays every scenario plus a 20-application burst against it (the `stack` job). On Windows, prefix the build with `BUILDX_BAKE_ENTITLEMENTS_FS=0`: Docker's newer build engine mishandles Windows paths to Dockerfiles.
-
-## Tests
-
-```bash
-npm test                                  # rules + API (Vitest; the API tests use PGlite, so no database server is needed)
-npm run lint
-cd backend/ai-service && uv run pytest           # AI service (mock provider, no key needed)
-```
-
-CI runs all of these on every push (`.github/workflows/ci.yml`), then starts the full stack in Docker with 2 workers and runs every scenario and a burst against it. The test approach and the scenarios that cover the core flow and out-of-path cases are in [docs/03-design.md](docs/03-design.md) §10. The test plan and results: [docs/09-testing-and-evaluation.md](docs/09-testing-and-evaluation.md).
-
-## Deployment
-
-The demo runs on Render (free plans), defined in [`render.yaml`](render.yaml):
-
-- **`onboardcheck`**: the API, which also serves the built web app (one address, so the login cookie needs no CORS), plus a built-in queue worker.
-- **`onboardcheck-ai`**: the AI service.
-- **`onboardcheck-db`**: Postgres, reachable only from those services.
-
-**How a change reaches the demo:** push to `main` → CI (lint, tests, the full Docker stack with 2 workers) → only if CI passed, GitHub Actions asks Render to deploy **that exact commit**, the AI service first, then the API.
-
-**One-time setup:**
-
-1. Render → New → **Blueprint** → choose this repo. When Render asks, type in `GROQ_API_KEY`, `GEMINI_API_KEY`, `SEED_REVIEWER_PASSWORD` and `SEED_ADMIN_PASSWORD`. `JWT_SECRET` and the internal token are generated by Render, so nobody ever sees them.
-2. In each service: Settings → **Deploy Hook** → copy it. In GitHub: Settings → Secrets and variables → Actions → add `RENDER_DEPLOY_HOOK_API` and `RENDER_DEPLOY_HOOK_AI`. Optionally add the variable `DEMO_URL`, the site's address, so the workflow checks it answers.
-
-Free services sleep when idle, so open the site a minute ahead of a demo. Queued applications wait safely in Postgres while the service sleeps.
+- **Amounts are integers in minor units** (paise, cents). No rule anywhere does
+  floating-point arithmetic on money. `1,234.56`, `1.234,56` and `₹2,36,000.00` all
+  parse correctly, because the *last* separator followed by exactly two digits is read
+  as the decimal point.
+- **An ambiguous date is not a date.** `03/04/2026` could be 3 April or 4 March
+  depending on convention. It comes back as unread, and the invoice asks for a date
+  written with a month name, rather than the system silently picking a convention.
+- **Tax-inclusive invoices are detected, not mangled.** When the line items sum to the
+  *total* rather than the subtotal, the stated tax is already inside them. Adding it
+  again would overstate the invoice, so the convention is identified and the
+  subtotal-plus-tax identity is skipped with that reason recorded.
+- **A check that could not run is recorded as not run**, never omitted. A gap in the
+  audit trail would be indistinguishable from a check that passed.
 
 ## Implemented vs simulated
 
-| Component | Type | Status now |
-|---|---|---|
-| Business rules (formats, check digits, cross-checks, document checks, decision policy, message verifier) | **Implemented** | ✅ Done: 81 unit tests |
-| API (Express): queue a run, review, confirm, override, messages, admin switch | **Implemented** | ✅ Done: 37 tests (every scenario, the queue, access control, upload checks) |
-| Queue and workers: Postgres job queue (`SKIP LOCKED`), retries with backoff, recovery from a dead worker | **Implemented** | ✅ Done; 3 workers tested with a 30-application burst |
-| Web app (React) | **Implemented** | ✅ Done (merchant, reviewer and admin screens) |
-| Data store | **Implemented** (PostgreSQL 17, plain SQL migrations) | ✅ Done |
-| Document file storage | **Simulated object storage**: PDFs are stored in Postgres, keyed by SHA-256; production would use S3 behind the same two functions | ✅ Done |
-| AI service (FastAPI) | **Implemented**: live Groq model with Gemini fallback, plus a **mock** provider for tests and CI | ✅ Done: all 7 scenarios pass end to end with **live Groq**; when Groq hit its rate limit (8 times in one run), Gemini answered every call |
-| Login | **Implemented**, demo-grade (bcrypt hashes, httpOnly session cookie, pre-made reviewer and admin accounts) | ✅ Done |
-| GST registry and bank-account verification | **Simulated** with format, check-digit and cross-field rules | By design (no real lookups) |
-| Email to merchants | **Simulated**: messages are delivered in the app | ✅ API done; screen next |
-| Deployment: Render via GitHub Actions, gated on CI | **Implemented** | ✅ Live at https://onboardcheck-2hmd.onrender.com. All 7 scenarios pass against it with the real models. |
-| Merchant documents | **Synthetic** PDFs generated by a script | ✅ Done: 6 scenarios plus a follow-up |
-
-## Assumptions
-
-Each assumption is labelled with its evidence in [docs/01-problem-and-scope.md](docs/01-problem-and-scope.md) and [docs/03-design.md](docs/03-design.md) §12.
-
-- **Sector:** Payvora is a fictional payments provider; its customers are small merchants, mostly sole proprietors.
-- **In scope:** GST-registered merchants only. My research showed registration is only mandatory above a turnover threshold, so this is a scoping choice.
-- **Checks:** GSTIN, PAN and IFSC structure rules are researched from official sources. The GSTIN check-digit algorithm and "payouts must go to the merchant's own account" are assumptions.
-- **Simulated:** real GST registry and bank-account verification are simulated with format, check-digit and cross-field rules.
-- **Documents:** PDFs with selectable text in P0; scanned PDFs in P1.
-- **Messaging and login:** messages are delivered in the app, not by email. Login is demo-grade.
-
-## Known limitations
-
-- **Registry and bank checks are simulated** with format, check-digit and cross-field rules. There are no real GST or bank lookups.
-- **GST-registered merchants only.** Registration isn't universal (my research, source S4); a PAN-only path is a next step.
-- **Scanned PDFs aren't read yet.** They get low confidence and go to manual review (the vision model is P1).
-- **The name judge** can struggle with transliterations, initials, and trade versus legal names. That's why a human confirms every AI-assisted approval.
-- **Small evaluation set:** 31 labelled name pairs and 6 document scenarios, all synthetic. Good for catching regressions; too small for strong accuracy claims.
-- **Free hosting:** the services sleep when idle (the first load takes about a minute), the free database has time and size limits, and one API process also runs the queue worker. Separate workers are a configuration change.
-- **Free-tier AI rate limits:** Groq rate-limits under bursts; Gemini takes over. If both fail, the case goes to manual review, never to an automatic approval.
-- **Demo-grade login and messaging:** no password reset, MFA or login rate limiting; messages are delivered in the app, not by email.
-- **Document storage:** PDFs are kept in Postgres (simulated object storage). Production would use S3 behind the same two functions.
-
-## AI design note
-
-The full note is [docs/04-ai-design.md](docs/04-ai-design.md).
-
-| Topic | Summary |
+| Part | State |
 |---|---|
-| **Model / service** | Groq, `openai/gpt-oss-120b`, temperature 0, JSON-schema output. Gemini `gemini-3.5-flash-lite` answers if Groq is rate-limited. A mock provider is used for tests and CI. |
-| **What AI does** | Reads fields from documents, judges ambiguous name pairs, drafts merchant messages. **It never sets a status.** |
-| **Prompts and context** | Versioned prompt files in [`backend/ai-service/app/prompts/`](backend/ai-service/app/prompts/). Each task gets only the fields it needs; the extractor never sees the form values. |
-| **Guardrails** | Document text is treated as untrusted data. Hidden text is detected by code. Schema checks with 1 retry. Confidence thresholds (0.7 / 0.8). A code verifier checks drafted messages. A human confirms AI-assisted approvals and all rejections. |
-| **Evaluation** | Field accuracy, name-judgment false-match rate (target 0) and per-slice fairness, injection resistance: [`eval/`](eval/). **Live results** ([`eval/results/latest.md`](eval/results/latest.md)): extraction **100%** of fields (target ≥ 95%, met); prompt injection changed **0** fields (met); name judgment made **3 false matches** (target 0, **not met**): the model was over-confident on pairs labelled "unsure" (initials, honorifics, prefixes). That's why every AI-assisted approval waits for a human, and raising the 0.8 threshold or adding examples to the prompt is the next step. Free-tier rate limits hit both models late in the run (10 of 49 calls failed); those cases go to manual review, never to approval. |
-| **Known failure modes** | Transliterated names, initials, trade vs legal names, similar-but-different businesses (see the note, §9) |
+| The nine-stage pipeline, all rules, decisions and the audit trail | Implemented |
+| Hidden-text and scanned-PDF detection | Implemented, on real PDF structure |
+| Vendor master and PO register | Implemented, seeded with synthetic reference data |
+| Queue, workers, retries, stale-job recovery | Implemented |
+| Invoices arriving by email | **Simulated** — uploaded through the UI or the API instead |
+| OCR for scanned invoices | **Not implemented.** A scan is reported as unread and held for a person, rather than guessed at. The hook is marked in `app/main.py`. |
+| Sending the vendor message | **Simulated** — drafted, verified and marked sent; no mail is despatched |
+| PDF blob storage | **Simulated** object storage: content-addressed rows in Postgres. `storage.js` is the only file that would change for S3. |
+| Payment execution | Out of scope. The process decides; it does not pay. |
 
-## How I used AI to build this
+## What I would do next
 
-I work with AI coding assistants deliberately:
+1. **OCR for scans**, behind the same confidence gate, so a recognised value still
+   cannot auto-approve.
+2. **Email intake** — an inbox the workers poll, with the sender address as one more
+   signal in vendor identification.
+3. **A tolerance sandbox**: let an admin change the bands and see how many historical
+   invoices would flip, before the change is applied.
+4. **Learn the aliases.** Every time a reviewer confirms that a printed name is a
+   known vendor, offer to add it to that vendor's record, so the same AI call is not
+   paid for twice.
+5. **Cost per invoice** on the dashboard. The data is already in `ai_calls`.
 
-- [AGENTS.md](AGENTS.md) holds the shared rules and context I give any AI assistant working in this repo.
-- [docs/08-build-log.md](docs/08-build-log.md) logs what I delegated, what context and limits I gave, how I checked the result, and what went wrong.
+## Documentation
 
-## Data and secrets
+| Stage | Purpose | File |
+|---|---|---|
+| 1 | Problem, scope, assumptions, and what was deliberately left out | [01-problem-and-scope.md](docs/01-problem-and-scope.md) |
+| 2 | Domain research, and what it changed | [02-research.md](docs/02-research.md) |
+| 3 | Architecture and the decisions behind it | [03-design.md](docs/03-design.md) |
+| 3 | The AI component: role, safeguards, failure handling, evaluation | [04-ai-design.md](docs/04-ai-design.md) |
+| 3 | Interface contracts between the parts | [05-contracts.md](docs/05-contracts.md) |
+| 4 | The rules, written out: every check, with its severity and reason | [06-spec.md](docs/06-spec.md) |
+| 4 | Milestones | [07-project-plan.md](docs/07-project-plan.md) |
+| 5 | How AI was used to build this, and where it was wrong | [08-build-log.md](docs/08-build-log.md) |
+| 6 | Testing strategy and evaluation results | [09-testing-and-evaluation.md](docs/09-testing-and-evaluation.md) |
+| 7 | Walkthrough and demo script | [10-walkthrough.md](docs/10-walkthrough.md) |
+| — | **The edge cases, in full** | [edge-cases.md](docs/edge-cases.md) |
 
-- Every person, document and record in this repo is **synthetic**.
-- No secrets are committed. Configuration goes through `.env`, which is ignored by git. See `.env.example` for the variable names.
+---
+
+All data in this repository is synthetic. Every vendor, purchase order, invoice,
+amount and identifier is invented, and no real personal or business data is used
+anywhere in the system or sent to any model.
