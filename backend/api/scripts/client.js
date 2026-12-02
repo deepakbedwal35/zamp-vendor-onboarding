@@ -79,8 +79,8 @@ export async function sendSample(session, scenario) {
   const pdf = await res.arrayBuffer();
   const form = new FormData();
   form.append('files', new Blob([pdf], { type: 'application/pdf' }), `${scenario.key}.pdf`);
-  const res = await session.json('/api/invoices', { method: 'POST', body: form });
-  return /** @type {any} */ (res).invoices[0];
+  const created = await session.json('/api/invoices', { method: 'POST', body: form });
+  return /** @type {any} */ (created).invoices[0];
 }
 
 /**
