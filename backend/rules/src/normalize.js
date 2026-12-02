@@ -21,13 +21,13 @@ import { detectCurrency, parseAmountMinor } from './money.js';
 
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 /** Unambiguous written-out formats we accept in addition to ISO. */
-const DMY = /^(\d{1,2})[/\- .](\d{1,2})[/\- .](\d{2,4})$/;
+const DMY = /^(\d{1,2})[/ .-](\d{1,2})[/ .-](\d{2,4})$/;
 const MONTH_NAMES = [
   'jan', 'feb', 'mar', 'apr', 'may', 'jun',
   'jul', 'aug', 'sep', 'oct', 'nov', 'dec',
 ];
-const DMONY = /^(\d{1,2})[\- ]([A-Za-z]{3,9})[\- ,]+(\d{4})$/;
-const MONDY = /^([A-Za-z]{3,9})[\- ]+(\d{1,2})[\- ,]+(\d{4})$/;
+const DMONY = /^(\d{1,2})[ -]([A-Za-z]{3,9})[ ,-]+(\d{4})$/;
+const MONDY = /^([A-Za-z]{3,9})[ -]+(\d{1,2})[ ,-]+(\d{4})$/;
 
 /**
  * Parse a printed date to ISO yyyy-mm-dd.

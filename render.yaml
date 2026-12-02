@@ -6,25 +6,25 @@
 # each service's deploy hook), so a red build never reaches the demo. That's why autoDeployTrigger is off.
 
 envVarGroups:
-  - name: onboardcheck-shared
+  - name: invoicecheck-shared
     envVars:
       # The API and the AI service must share this token. Render generates it; no person ever sees it.
       - key: AI_INTERNAL_TOKEN
         generateValue: true
 
 databases:
-  - name: onboardcheck-db
+  - name: invoicecheck-db
     plan: free
     region: singapore
-    databaseName: onboardcheck
-    user: onboard
+    databaseName: invoicecheck
+    user: invoicecheck
     ipAllowList: [] # no access from outside Render: only internal services can connect
 
 services:
   # The API, the built web app and a queue worker in one service: free plans have no background workers.
   # To scale out, set RUN_WORKER=false here and add worker services running backend/api/src/worker.js.
   - type: web
-    name: onboardcheck
+    name: invoicecheck
     runtime: docker
     plan: free
     region: singapore
@@ -32,12 +32,12 @@ services:
     dockerContext: .
     autoDeployTrigger: "off"
     envVars:
-      - fromGroup: onboardcheck-shared
+      - fromGroup: invoicecheck-shared
       - key: NODE_ENV
         value: production
       - key: DATABASE_URL
         fromDatabase:
-          name: onboardcheck-db
+          name: invoicecheck-db
           property: connectionString
       - key: DB_POOL_MAX
         value: "5"
@@ -50,7 +50,7 @@ services:
       - key: AI_SERVICE_URL
         fromService:
           type: web
-          name: onboardcheck-ai
+          name: invoicecheck-ai
           envVarKey: RENDER_EXTERNAL_URL
       - key: DEMO_MODE
         value: "true"
@@ -61,7 +61,7 @@ services:
 
   # The AI service. Public URL, but every route except /health needs the internal token.
   - type: web
-    name: onboardcheck-ai
+    name: invoicecheck-ai
     runtime: docker
     plan: free
     region: singapore
@@ -69,7 +69,7 @@ services:
     dockerContext: ./backend/ai-service
     autoDeployTrigger: "off"
     envVars:
-      - fromGroup: onboardcheck-shared
+      - fromGroup: invoicecheck-shared
       - key: PORT
         value: "8000" # the port the AI service image listens on
       - key: AI_PROVIDER

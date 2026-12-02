@@ -1,8 +1,4 @@
 // HTTP fetch wrapper, ApiError, and form-error parser (used by resource services in services/).
-/**
- * @typedef {import('../utils/types.js').DocType} DocType
- */
-
 export class ApiError extends Error {
   /**
    * @param {number} status
@@ -50,7 +46,8 @@ export function fieldErrors(err) {
   return out;
 }
 
-const PUBLIC_PATHS = ['/login', '/signup'];
+/** Pages that handle their own 401 rather than being bounced to the login form. */
+const PUBLIC_PATHS = ['/', '/login', '/signup'];
 
 /**
  * @template T
@@ -70,20 +67,10 @@ export async function api(path, init = {}) {
   if (res.ok) return /** @type {T} */ (body);
 
   const error = toApiError(res.status, body);
-  // An expired session sends the user to log in; the login form itself shows its own 401.
+  // An expired session sends the user to log in. The login form and the landing page
+  // show their own 401 instead, so a visitor is never bounced in a loop.
   if (res.status === 401 && !PUBLIC_PATHS.includes(window.location.pathname)) {
     window.location.assign('/login');
   }
   throw error;
-}
-
-/**
- * @param {string} url
- * @param {DocType} docType
- * @returns {Promise<File>}
- */
-export async function fetchFile(url, docType) {
-  const res = await fetch(url);
-  if (!res.ok) throw new ApiError(res.status, 'sample_file', 'The sample document could not be loaded.');
-  return new File([await res.blob()], `${docType}.pdf`, { type: 'application/pdf' });
 }

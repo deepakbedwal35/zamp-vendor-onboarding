@@ -2,7 +2,7 @@
 // scenario including the designed edge cases (run by Vitest).
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { allChecks, checkById, closeTemplate, login, makeTestApp, runView, submit, REVIEWER } from './test/harness.js';
-import { SCENARIOS, scenario } from './test/scenarios.js';
+import { SCENARIOS } from './test/scenarios.js';
 
 /** @type {import('./test/harness.js').TestApp} */
 let t;

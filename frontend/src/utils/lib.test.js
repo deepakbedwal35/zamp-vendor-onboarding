@@ -1,113 +1,145 @@
-// Unit tests for pure frontend display, polling, and stage helpers (run by Vitest).
 import { describe, expect, it } from 'vitest';
-import { buildApplicationData } from '../services/applications.js';
-import { ApiError, fieldErrors, toApiError } from '../services/client.js';
-import { canConfirm, canResubmit, checkCounts, currentStage, duration, merchantPollMs, stateBadge, statusBadge } from './lib.js';
+import {
+  checkCounts,
+  confidenceBadge,
+  currentStage,
+  duration,
+  fieldValue,
+  formatDate,
+  canConfirm,
+  canOverride,
+  percent,
+  pollMs,
+  resultBadge,
+  riskBadge,
+  stateBadge,
+  statusBadge,
+} from './lib.js';
 
-/**
- * @typedef {import('./types.js').MerchantForm} MerchantForm
- */
-
-/** @type {MerchantForm} */
-const FORM = {
-  legalName: 'Sri Lakshmi Enterprises',
-  tradeName: '',
-  entityType: 'sole_proprietor',
-  addressLine: '12 Test Road',
-  city: 'Bengaluru',
-  state: 'Karnataka',
-  pinCode: '560001',
-  contactName: 'Test Person',
-  contactEmail: 'test@example.com',
-  gstin: '29ABCDE1234F1Z5',
-  pan: 'ABCDE1234F',
-  bankAccountHolder: 'Sri Lakshmi Enterprises',
-  bankAccountNumber: '1234567890',
-  ifsc: 'TEST0001234',
-};
-
-describe('buildApplicationData', () => {
-  it('sends the form as JSON and attaches chosen files under their doc type', async () => {
-    const pdf = new File(['%PDF-1.4'], 'gst.pdf', { type: 'application/pdf' });
-    const data = buildApplicationData(FORM, { tax_certificate: pdf });
-    const form = JSON.parse(/** @type {string} */ (data.get('form')));
-    expect(form.legalName).toBe('Sri Lakshmi Enterprises');
-    expect('tradeName' in form).toBe(false); // blank optional field is left out
-    expect(/** @type {File} */ (data.get('tax_certificate')).name).toBe('gst.pdf');
-    expect(data.get('bank_proof')).toBeNull(); // not chosen: carried over by the API
+describe('badges', () => {
+  it('names every run status in words, not only colour', () => {
+    for (const s of ['running', 'APPROVED', 'HOLD', 'REJECTED', 'error']) {
+      expect(statusBadge(/** @type {any} */ (s)).text).toBeTruthy();
+    }
+    expect(statusBadge('HOLD')).toEqual({ text: 'On hold', tone: 'warn' });
   });
 
-  it('keeps a filled trade name', () => {
-    const form = JSON.parse(/** @type {string} */ (buildApplicationData({ ...FORM, tradeName: 'SLE' }, {}).get('form')));
-    expect(form.tradeName).toBe('SLE');
-  });
-});
-
-describe('toApiError', () => {
-  it('reads the standard error body', () => {
-    const err = toApiError(400, { error: { code: 'invalid_input', message: 'Some fields are missing.', details: [{ path: 'gstin', message: 'Too long' }] } });
-    expect(err).toBeInstanceOf(ApiError);
-    expect([err.status, err.code, err.message]).toEqual([400, 'invalid_input', 'Some fields are missing.']);
-    expect(fieldErrors(err)).toEqual({ gstin: 'Too long' });
+  it('falls back to showing an unknown status rather than nothing', () => {
+    expect(statusBadge(/** @type {any} */ ('WEIRD')).text).toBe('WEIRD');
   });
 
-  it('falls back to a plain message for an unexpected body', () => {
-    const err = toApiError(500, '<html>');
-    expect(err.code).toBe('http_error');
-    expect(err.message).toContain('500');
-    expect(fieldErrors(err)).toEqual({});
+  it('uses the vendor\'s own vocabulary for their state', () => {
+    expect(stateBadge('accepted').text).toBe('Accepted');
+    expect(stateBadge('rejected').text).toBe('Not accepted');
+  });
+
+  it('describes a check result as an action, not a colour', () => {
+    expect(resultBadge('warn').text).toBe('Needs a look');
+  });
+
+  it('has no risk badge when there is no risk level yet', () => {
+    expect(riskBadge(null)).toBeNull();
+    expect(riskBadge('HIGH')?.tone).toBe('bad');
   });
 });
 
-describe('canConfirm', () => {
-  const base = { needsConfirmation: true, confirmedAt: null, override: null };
-  it('is true only when confirmation is needed and nothing has happened yet', () => {
-    expect(canConfirm(base)).toBe(true);
-    expect(canConfirm({ ...base, needsConfirmation: false })).toBe(false);
-    expect(canConfirm({ ...base, confirmedAt: '2026-11-30T12:00:00Z' })).toBe(false);
-    expect(canConfirm({ ...base, override: { status: 'APPROVED', reason: 'checked by phone' } })).toBe(false);
+describe('confidenceBadge', () => {
+  it('flags a confidence below the trusted threshold', () => {
+    expect(confidenceBadge(0.58)).toEqual({ text: '58% sure', tone: 'warn' });
+    expect(confidenceBadge(0.95)).toEqual({ text: '95% sure', tone: 'neutral' });
+  });
+
+  it('says "not read" rather than "0% sure"', () => {
+    expect(confidenceBadge(0)).toEqual({ text: 'not read', tone: 'bad' });
+  });
+
+  it('shows nothing when there is no confidence to show', () => {
+    expect(confidenceBadge(undefined)).toBeNull();
   });
 });
 
-describe('canResubmit', () => {
-  it('follows the API flag but never while checking', () => {
-    expect(canResubmit({ canResubmit: true, state: 'action_needed' })).toBe(true);
-    expect(canResubmit({ canResubmit: false, state: 'action_needed' })).toBe(false);
-    expect(canResubmit({ canResubmit: true, state: 'checking' })).toBe(false);
+describe('pollMs', () => {
+  it('polls fast while the pipeline runs, slowly while a person is expected, then stops', () => {
+    expect(pollMs('running')).toBe(1000);
+    expect(pollMs('checking')).toBe(1000);
+    expect(pollMs('under_review')).toBe(5000);
+    expect(pollMs('APPROVED')).toBe(false);
+    expect(pollMs(undefined)).toBe(false);
   });
 });
 
-describe('stage helpers', () => {
-  it('counts check results in words', () => {
+describe('reviewer actions', () => {
+  it('offers confirm only while a decision is actually waiting for one', () => {
+    expect(canConfirm({ needsConfirmation: true, confirmedAt: null, override: null })).toBe(true);
+    expect(canConfirm({ needsConfirmation: true, confirmedAt: '2026-04-17', override: null })).toBe(false);
+    expect(canConfirm({ needsConfirmation: false, confirmedAt: null, override: null })).toBe(false);
+  });
+
+  it('never offers an override while the checks are still running', () => {
+    expect(canOverride({ status: 'running' })).toBe(false);
+    expect(canOverride({ status: 'HOLD' })).toBe(true);
+  });
+});
+
+describe('checkCounts', () => {
+  it('reads as a sentence, and leaves out what did not happen', () => {
     expect(checkCounts(['pass', 'pass', 'fail'])).toBe('2 passed, 1 failed');
-    expect(checkCounts(['warn'])).toBe('1 warning');
+    expect(checkCounts(['pass', 'warn'])).toBe('1 passed, 1 needs a look');
+    expect(checkCounts(['warn', 'warn'])).toBe('2 need a look');
     expect(checkCounts([])).toBe('');
   });
+});
 
-  it('shows the running stage, or the next one to start', () => {
-    expect(currentStage([{ stage: 'intake', status: 'pass' }, { stage: 'completeness', status: 'running' }])).toEqual({ index: 2, label: 'Completeness' });
-    expect(currentStage([{ stage: 'intake', status: 'pass' }])).toEqual({ index: 2, label: 'Completeness' });
-    expect(currentStage([])).toEqual({ index: 1, label: 'Intake' });
+describe('currentStage', () => {
+  it('names the stage in progress', () => {
+    const steps = [
+      { stage: 'intake', status: 'pass' },
+      { stage: 'extraction', status: 'running' },
+    ];
+    expect(currentStage(steps)).toMatchObject({ index: 2, total: 9, label: 'Reading the PDF' });
   });
 
-  it('measures a finished step, and a running one up to now', () => {
-    expect(duration('2026-11-30T12:00:00.000Z', '2026-11-30T12:00:00.600Z', 0)).toBe('0.6 s');
-    expect(duration('2026-11-30T12:00:00.000Z', null, Date.parse('2026-11-30T12:00:01.800Z'))).toBe('1.8 s');
-    expect(duration(null, null, 0)).toBe('');
+  it('names the next stage when none is marked running', () => {
+    expect(currentStage([{ stage: 'intake', status: 'pass' }]).label).toBe('Reading the PDF');
   });
 });
 
-describe('badges and polling', () => {
-  it('maps every state and status to words and a tone', () => {
-    expect(stateBadge('action_needed')).toEqual({ text: 'Action needed', tone: 'warn' });
-    expect(stateBadge('rejected').tone).toBe('bad');
-    expect(statusBadge('APPROVED')).toEqual({ text: 'Approved', tone: 'good' });
-    expect(statusBadge('error').text).toBe('Error: needs a person');
+describe('formatting', () => {
+  it('formats a date without shifting it across a timezone', () => {
+    expect(formatDate('2026-04-17')).toContain('2026');
+    expect(formatDate(null)).toBe('—');
   });
 
-  it('polls every second while checking, every 5 s under review, else not at all', () => {
-    expect(merchantPollMs('checking')).toBe(1000);
-    expect(merchantPollMs('under_review')).toBe(5000);
-    expect(merchantPollMs('approved')).toBe(false);
+  it('counts a still-running step up to now', () => {
+    const start = '2026-04-17T10:00:00.000Z';
+    expect(duration(start, null, Date.parse(start) + 1500)).toBe('1.5 s');
+    expect(duration(start, '2026-04-17T10:00:02.000Z', 0)).toBe('2.0 s');
+    expect(duration(null, null, 0)).toBe('');
+  });
+
+  it('rounds a ratio to whole percent', () => {
+    expect(percent(1 / 3)).toBe('33%');
+  });
+});
+
+describe('fieldValue', () => {
+  const invoice = {
+    invoiceNumber: 'INV-1',
+    invoiceDate: '2026-04-17',
+    dueDate: null,
+    totalMinor: 23_600_000,
+    totalFormatted: '236,000.00 INR',
+    subtotalFormatted: '200,000.00 INR',
+    taxFormatted: '36,000.00 INR',
+  };
+
+  it('uses the amounts the API already formatted, rather than re-doing money maths', () => {
+    expect(fieldValue(invoice, 'totalMinor')).toBe('236,000.00 INR');
+    expect(fieldValue(invoice, 'subtotalMinor')).toBe('200,000.00 INR');
+  });
+
+  it('shows a dash for anything that was not read', () => {
+    expect(fieldValue(invoice, 'dueDate')).toBe('—');
+    expect(fieldValue(null, 'totalMinor')).toBe('—');
   });
 });

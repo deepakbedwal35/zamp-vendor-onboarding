@@ -1,13 +1,19 @@
-// Auth API client: login, signup, logout, and current session lookup (used by hooks/useMe.js and AuthPages).
+// Auth API client: session lookup, login, signup, logout, and the demo logins.
 import { api } from './client.js';
 
 /**
+ * @typedef {import('../utils/types.js').DemoAccount} DemoAccount
  * @typedef {import('../utils/types.js').User} User
  */
 
-/** @returns {Promise<User>} */
+/**
+ * Who is signed in, and which demo logins this deployment offers.
+ * Returns `user: null` for a visitor rather than failing, so the landing page can
+ * render without a session.
+ * @returns {Promise<{ user: User | null, demoAccounts: DemoAccount[] }>}
+ */
 export function fetchMe() {
-  return /** @type {Promise<{ user: User }>} */ (api('/api/auth/me')).then((r) => r.user);
+  return api('/api/auth/me');
 }
 
 /**
@@ -18,6 +24,15 @@ export function fetchMe() {
  */
 export function authenticate(mode, email, password) {
   return api(`/api/auth/${mode}`, { method: 'POST', json: { email, password } });
+}
+
+/**
+ * Sign in as a seeded demo account. The server refuses this unless demo mode is on.
+ * @param {string} role
+ * @returns {Promise<{ user: User }>}
+ */
+export function demoLogin(role) {
+  return api('/api/auth/demo', { method: 'POST', json: { role } });
 }
 
 /** @returns {Promise<void>} */

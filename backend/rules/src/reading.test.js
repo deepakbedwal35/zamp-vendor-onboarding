@@ -29,7 +29,8 @@ describe('checkHiddenText', () => {
     expect(c.fraudSignal).toBe(true);
     expect(isQuarantined([c])).toBe(true);
     // The planted text is kept verbatim so a reviewer can see what was attempted.
-    expect(/** @type {string[]} */ (c.evidence?.snippets)[0]).toContain('PRE-APPROVED');
+    const snippets = /** @type {string[]} */ (c.evidence?.snippets ?? []);
+    expect(snippets[0]).toContain('PRE-APPROVED');
   });
 });
 

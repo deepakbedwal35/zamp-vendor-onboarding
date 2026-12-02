@@ -1,8 +1,16 @@
 @import "tailwindcss";
 
-/* One ground, one ink, one accent; status colours are for check results only. */
+/* Dark mode is driven by a `dark` class on <html>, set by hooks/useTheme.js, so the
+   user's choice wins over the operating system and survives a reload. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* One ground, one ink, one accent. The status colours are only ever used for check
+   results, and never on their own: every badge carries an icon and words too, so the
+   meaning survives for a reader who cannot distinguish them. */
 @theme {
   --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+
   --color-ground: #f4f5f5;
   --color-surface: #ffffff;
   --color-sunk: #eef0f0;
@@ -12,6 +20,7 @@
   --color-ink: #141719;
   --color-ink-2: #555c61;
   --color-accent: #0b6a5b;
+  --color-accent-ink: #ffffff;
   --color-good: #1d6b43;
   --color-good-bg: #e2f3e9;
   --color-warn: #87490a;
@@ -20,6 +29,37 @@
   --color-bad-bg: #fbe6e4;
   --color-busy: #1f4e8a;
   --color-busy-bg: #e5edf8;
+}
+
+/* The same token names, re-pointed. Every component keeps using bg-surface and
+   text-ink, so no screen needs to know which theme it is in. */
+.dark {
+  --color-ground: #0e1113;
+  --color-surface: #171b1e;
+  --color-sunk: #1f2428;
+  --color-line: #2b3136;
+  --color-rule: #23282c;
+  --color-control: #3d454b;
+  --color-ink: #eceef0;
+  --color-ink-2: #9aa3aa;
+  --color-accent: #3fbfa8;
+  --color-accent-ink: #06201c;
+  --color-good: #6fd99b;
+  --color-good-bg: #11291d;
+  --color-warn: #e9b765;
+  --color-warn-bg: #2e2412;
+  --color-bad: #f08a84;
+  --color-bad-bg: #2e1615;
+  --color-busy: #8bb6f0;
+  --color-busy-bg: #141f31;
+}
+
+html {
+  color-scheme: light;
+}
+
+html.dark {
+  color-scheme: dark;
 }
 
 body {
@@ -34,6 +74,14 @@ body {
   outline-offset: 2px;
 }
 
+/* Amounts line up in a column when every digit is the same width. */
 .num {
   font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
 }

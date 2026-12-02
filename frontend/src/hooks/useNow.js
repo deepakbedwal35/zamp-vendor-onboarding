@@ -1,4 +1,4 @@
-// Live ticking clock hook for running pipeline stage durations (used by pages/ReviewRun.jsx).
+// Live ticking clock hook for running pipeline stage durations (used by pages/RunDetail.jsx).
 import { useEffect, useState } from 'react';
 
 /**
