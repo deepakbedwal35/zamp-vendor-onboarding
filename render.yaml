@@ -2,8 +2,8 @@
 #
 # Set up once: Render dashboard → New → Blueprint → pick this repo. Render asks for every value marked
 # `sync: false`; type them there. They are never committed.
-# After that, deploys happen only through GitHub Actions once CI passes (.github/workflows/deploy.yml calls
-# each service's deploy hook), so a red build never reaches the demo. That's why autoDeployTrigger is off.
+# After that, every push to main redeploys both services (autoDeployTrigger: commit).
+# There is no CI gate yet, so run `npm test` and `npm run lint` before pushing to main.
 
 envVarGroups:
   - name: invoicecheck-shared
@@ -30,7 +30,7 @@ services:
     region: singapore
     dockerfilePath: ./Dockerfile.api
     dockerContext: .
-    autoDeployTrigger: "off"
+    autoDeployTrigger: "commit"
     envVars:
       - fromGroup: invoicecheck-shared
       - key: NODE_ENV
@@ -67,7 +67,7 @@ services:
     region: singapore
     dockerfilePath: ./backend/ai-service/Dockerfile
     dockerContext: ./backend/ai-service
-    autoDeployTrigger: "off"
+    autoDeployTrigger: "commit"
     envVars:
       - fromGroup: invoicecheck-shared
       - key: PORT
