@@ -25,7 +25,7 @@ LABELS: dict[str, str] = {
     "invoiceDate": "Invoice Date",
     "dueDate": "Due Date",
     "vendorName": "Vendor",
-    "vendorTaxId": "GSTIN",
+    "vendorTaxId": "GSTIN",  # the label the synthetic invoices print for a tax id
     "poReference": "PO Reference",
     "currency": "Currency",
     "subtotal": "Subtotal",
