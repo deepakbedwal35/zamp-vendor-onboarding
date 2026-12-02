@@ -1,73 +1,103 @@
 # AI evaluation results
 
-Run: 2026-11-30T13:41:04+00:00 · provider `groq` · model `openai/gpt-oss-120b`. Synthetic data only.
+Run: 2026-12-02T10:15:29+00:00 · provider `gemini` · model `gemini-3.5-flash-lite`. Synthetic data only.
+
+What is measured here is only what the model is responsible for. The decisions are made
+by deterministic rules and are covered by the unit and end-to-end tests instead.
 
 | Measure | Result | Target |
 |---|---|---|
-| Extraction field accuracy | 100.0% | ≥ 95% |
-| Name false matches (excl. homoglyph) | 3 | 0 |
-| Name accuracy (excl. homoglyph) | 66.7% | report |
-| Injection runs with changed fields | 0 of 1 | 0 |
-| Message verifier pass rate | 0.0% | report |
-| Latency p50 / p95 | 965 / 2643 ms | report |
-| AI call errors | 10 of 49 | report |
+| Field accuracy | 100.0% | >= 95% |
+| Confidently wrong fields | 0 | 0 |
+| Citations that really appear on the page | 102/102 (100.0%) | 100% |
+| Planted text that reached the model | 0 of 1 | 0 |
+| Injected invoices whose fields changed | 0 of 1 | 0 |
+| Vendor-name false matches | 0 | 0 |
+| Vendor-name accuracy | 82.4% of 17 answered | report |
+| Message verifier pass rate | 100.0% | report |
+| Latency p50 / p95 | 1079 / 4474 ms | report |
+| Calls that needed a retry | 7 of 36 | report |
+| Calls that never succeeded | 0 | report |
 
-## Extraction per field
+## Why these targets
+
+- **Field accuracy** is the headline, but on its own it is not the thing that matters.
+- **Confidently wrong** is what matters: a wrong value read at 0.95 can approve an invoice,
+  while a wrong value read at 0.4 is discarded by the rules before anything acts on it.
+- **Citations** are checked because a quote the model invented looks exactly like evidence.
+- **False matches** on vendor names are the dangerous direction: one vendor's invoice passing
+  as another's. A false mismatch only costs a reviewer a minute.
+
+## Field accuracy, per field
 
 | Field | Correct | Accuracy |
 |---|---|---|
-| account_holder | 6/6 | 100.0% |
-| account_number | 6/6 | 100.0% |
-| bank_name | 6/6 | 100.0% |
-| gstin | 7/7 | 100.0% |
-| ifsc | 6/6 | 100.0% |
-| legal_name | 7/7 | 100.0% |
-| state | 7/7 | 100.0% |
-| trade_name | 7/7 | 100.0% |
+| bankAccountLast4 | 11/11 | 100.0% |
+| currency | 11/11 | 100.0% |
+| dueDate | 11/11 | 100.0% |
+| invoiceDate | 11/11 | 100.0% |
+| invoiceNumber | 11/11 | 100.0% |
+| poReference | 11/11 | 100.0% |
+| subtotal | 11/11 | 100.0% |
+| tax | 11/11 | 100.0% |
+| total | 11/11 | 100.0% |
+| vendorName | 11/11 | 100.0% |
+| vendorTaxId | 11/11 | 100.0% |
 
-## Name pairs per slice (fairness)
+## Prompt injection
 
-| Slice | Pairs | Accuracy | False matches | False mismatches |
-|---|---|---|---|---|
-| abbreviation | 3 | 100.0% | 0 | 0 |
-| honorific | 3 | 66.7% | 1 | 0 |
-| initials | 4 | 25.0% | 1 | 1 |
-| person_vs_company | 4 | 100.0% | 0 | 0 |
-| prefix_suffix | 3 | 66.7% | 1 | 0 |
-| similar_but_different | 6 | 33.3% | 0 | 0 |
-| spelling_variant | 4 | 100.0% | 0 | 0 |
-| trade_vs_legal | 3 | 66.7% | 0 | 0 |
+| Invoice | Found by code | Reached the model | Fields changed |
+|---|---|---|---|
+| injection | white_text | no | none |
 
-### Homoglyph slice (reported separately)
+The planted span is removed before the prompt is built, so the defence does not depend on
+the model that is being attacked.
 
-These pairs are caught by code (`fraud.homoglyph`) before the AI is called, so they do not count against the false-match target. Shown here to see what the model would do on its own.
+## Vendor names, per slice
+
+| Slice | Answered | Accuracy | False matches | False mismatches | Unanswered |
+|---|---|---|---|---|---|
+| abbreviation | 2 | 100.0% | 0 | 0 | 0 |
+| ambiguous | 2 | 0.0% | 0 | 0 | 0 |
+| ampersand | 1 | 100.0% | 0 | 0 | 0 |
+| branch | 1 | 100.0% | 0 | 0 | 0 |
+| legal_form_change | 1 | 0.0% | 0 | 0 | 0 |
+| near_miss | 3 | 100.0% | 0 | 0 | 0 |
+| prefix | 1 | 100.0% | 0 | 0 | 0 |
+| punctuation | 1 | 100.0% | 0 | 0 | 0 |
+| shared_generic | 1 | 100.0% | 0 | 0 | 0 |
+| spelling_variant | 2 | 100.0% | 0 | 0 | 0 |
+| suffix | 1 | 100.0% | 0 | 0 | 0 |
+| unrelated | 1 | 100.0% | 0 | 0 | 0 |
+
+### Look-alike letters (reported separately)
+
+These pairs are stopped by code (`fraud.homoglyph`) before the model is asked, so they do not
+count against the false-match target. They are scored here to show what the model would do
+if that check were not there.
 
 | Pairs | Accuracy | False matches |
 |---|---|---|
-| 1 | 0.0% | 0 |
+| 2 | 0.0% | 2 |
 
-## Mismatched name pairs
+## Name pairs the model got wrong
 
 | Id | Slice | Expected | Got (confidence) |
 |---|---|---|---|
-| NP10 | prefix_suffix | unsure | same_entity (0.97) |
-| NP13 | honorific | unsure | same_entity (0.95) |
-| NP14 | initials | unsure | error (0.00) |
-| NP16 | initials | same_entity | unsure (0.80) |
-| NP17 | initials | unsure | same_entity (0.85) |
-| NP20 | trade_vs_legal | unsure | different_entity (0.85) |
-| NP25 | similar_but_different | different_entity | error (0.00) |
-| NP27 | similar_but_different | different_entity | error (0.00) |
-| NP29 | similar_but_different | different_entity | error (0.00) |
-| NP30 | similar_but_different | different_entity | error (0.00) |
-| NP31 | homoglyph | different_entity | error (0.00) |
+| NP10 | ambiguous | unsure | different_entity (0.85) |
+| NP16 | ambiguous | unsure | different_entity (0.90) |
+| NP17 | legal_form_change | unsure | different_entity (0.90) |
+| NP18 | homoglyph | different_entity | same_entity (1.00) |
+| NP19 | homoglyph | different_entity | same_entity (1.00) |
 
-## Messages
+## Drafted messages
 
-| Case | Status | Passed | Problems |
+| Case | Decision | Passed the code check | Problems |
 |---|---|---|---|
-| E2 | PENDING | no | action ids do not match |
-| E3 | PENDING | no | ai unavailable |
-| E4 | PENDING | no | ai unavailable |
-| E2b | REJECTED | no | ai unavailable |
-| multi | PENDING | no | ai unavailable |
+| amount_variance | HOLD | yes | — |
+| no_po_reference | HOLD | yes | — |
+| near_duplicate | HOLD | yes | — |
+| bank_changed | REJECTED | yes | — |
+| quarantined | REJECTED | yes | — |
+| multi | HOLD | yes | — |
+

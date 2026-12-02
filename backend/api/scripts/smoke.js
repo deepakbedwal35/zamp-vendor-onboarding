@@ -1,75 +1,63 @@
-// End-to-end smoke test script against a running stack (run via npm run smoke).
-/**
- * End-to-end smoke test against a RUNNING system (API + worker + AI service, mock or live Groq).
- * Plays every sample scenario like a real user: sign up, load the sample, upload its PDFs,
- * wait for the decision, then compare what the reviewer sees with scenarios.json `expected`.
- *
- *   SMOKE_BASE_URL=http://localhost:4000 SEED_REVIEWER_PASSWORD=... npm run smoke -w @ap/api
- */
-import { download, post, send, Session, waitForDecision } from './client.js';
+// Smoke test against a RUNNING system: send every sample invoice and check each one
+// reaches the decision its scenario says it should.
+//
+//   npm run smoke -w backend/api        (needs the API, AI service and database up)
+//
+// This is the end-to-end check the unit tests cannot be: real HTTP, real Postgres, the
+// real AI service, real PDFs.
+import { Session, sendSample, waitForDecision } from './client.js';
 
 /**
- * @typedef {import('./client.js').Sample} Sample
- * @typedef {import('./client.js').SampleListItem} SampleListItem
+ * @typedef {import('./client.js').Scenario} Scenario
  */
 
-const REVIEWER = { email: 'reviewer@payvora.example', password: process.env.SEED_REVIEWER_PASSWORD ?? '' };
+/** Three samples depend on earlier ones, so order matters. */
+const ORDER = [
+  'happy',
+  'split-po',
+  'split-po-final',
+  'near-duplicate-first',
+  'near-duplicate',
+  'currency-mismatch',
+  'injection',
+];
 
-/**
- * @param {Session} s
- * @param {unknown} form
- * @param {{ docType: string, url: string }[]} docs
- * @returns {Promise<string>}
- */
-async function submit(s, form, docs) {
-  const runId = await send(s, form, await download(s, docs));
-  await waitForDecision(s, runId);
-  return runId;
-}
+/** @param {Scenario[]} all */
+const inOrder = (all) => [
+  ...ORDER.map((key) => all.find((s) => s.key === key)).filter(Boolean),
+  ...all.filter((s) => !ORDER.includes(s.key)),
+];
 
 async function main() {
-  const reviewer = new Session();
-  await reviewer.json('/api/auth/login', post(REVIEWER));
-  const { scenarios } = /** @type {{ scenarios: SampleListItem[] }} */ (await reviewer.json('/api/samples'));
-  if (scenarios.length === 0) throw new Error('No scenarios: is DEMO_MODE on and samples/scenarios.json present?');
+  const staff = await new Session().signIn('reviewer');
+  const { scenarios } = /** @type {{ scenarios: Scenario[] }} */ (await staff.json('/api/samples'));
+  if (scenarios.length === 0) throw new Error('no samples: is DEMO_MODE on?');
 
-  let failures = 0;
-  /**
-   * @param {string} key
-   * @param {string} expected
-   * @param {string} actual
-   * @param {boolean} ok
-   * @param {number} ms
-   */
-  const line = (key, expected, actual, ok, ms) => {
-    if (!ok) failures++;
-    console.log(`${ok ? 'PASS' : 'FAIL'}  ${key.padEnd(12)} expected ${expected.padEnd(32)} got ${actual.padEnd(32)} ${ms} ms`);
-  };
-  /** @param {{ status: string, risk: string, needsConfirmation: boolean }} r */
-  const summary = (r) => `${r.status}/${r.risk}/${r.needsConfirmation ? 'confirm' : 'auto'}`;
+  /** @type {string[]} */
+  const failures = [];
 
-  for (const sc of scenarios) {
-    const merchant = new Session();
-    await merchant.json('/api/auth/signup', post({ email: `smoke-${sc.key.toLowerCase()}-${Date.now()}@example.com`, password: 'smoke-test-pass' }));
-    const sample = /** @type {Sample} */ (await merchant.json(`/api/samples/${sc.key}`));
-    const started = Date.now();
-    const runId = await submit(merchant, sample.form, sample.documents);
-    const r = /** @type {{ status: string, risk: string, needsConfirmation: boolean }} */ (await reviewer.json(`/api/runs/${runId}`));
-    const want = sc.expected ? `${sc.expected.status}/${sc.expected.risk}/${sc.expected.needs_confirmation ? 'confirm' : 'auto'}` : '(none)';
-    line(sc.key, want, summary(r), !sc.expected || summary(r) === want, Date.now() - started);
-
-    if (sample.followupDocuments.length) {
-      const t0 = Date.now();
-      const run2 = await submit(merchant, sample.form, sample.followupDocuments);
-      const r2 = /** @type {{ status: string, risk: string, needsConfirmation: boolean }} */ (await reviewer.json(`/api/runs/${run2}`));
-      line(`${sc.key} resubmit`, 'APPROVED/LOW/auto', summary(r2), summary(r2) === 'APPROVED/LOW/auto', Date.now() - t0);
-    }
+  for (const scenario of inOrder(scenarios)) {
+    const { runId } = await sendSample(staff, scenario);
+    const run = await waitForDecision(staff, runId);
+    const got = run.effectiveStatus;
+    const ok = got === scenario.expected;
+    if (!ok) failures.push(`${scenario.key}: expected ${scenario.expected}, got ${got}`);
+    const mark = ok ? 'ok  ' : 'FAIL';
+    console.log(`${mark} ${scenario.key.padEnd(22)} ${String(got).padEnd(9)} ${run.summary?.slice(0, 80) ?? ''}`);
   }
-  console.log(failures ? `\n${failures} scenario(s) failed` : '\nAll scenarios behaved as expected');
-  process.exit(failures ? 1 : 0);
+
+  const stats = /** @type {any} */ (await staff.json('/api/review/stats'));
+  console.log(
+    `\n${stats.runs} decided · ${stats.straightThrough} straight through `
+    + `(${Math.round(stats.straightThroughRate * 100)}%) · ${stats.held} held · ${stats.rejected} rejected`,
+  );
+
+  if (failures.length) {
+    console.error(`\n${failures.length} scenario(s) did not reach the expected decision:`);
+    for (const f of failures) console.error(`  ${f}`);
+    process.exit(1);
+  }
+  console.log('\nevery scenario reached its expected decision');
 }
 
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+await main();

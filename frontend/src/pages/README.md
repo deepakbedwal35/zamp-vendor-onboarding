@@ -1,6 +1,4 @@
-# frontend/src/pages
+# pages
 
-Route screen components for merchants, reviewers, and admins.
-Key files: `Apply.jsx`, `Merchant.jsx`, `Review.jsx`, `ReviewRun.jsx`, `Admin.jsx`, `AuthPages.jsx`.
-Raw `fetch()` calls belong in `services/`, NOT here.
-Mounted by `App.jsx`; uses `hooks/`, `services/`, `components/ui/`, and `utils/`.
+One file per screen. `Landing.jsx` is the public explainer and the demo logins;
+`RunDetail.jsx` is the audit view a reviewer works from.

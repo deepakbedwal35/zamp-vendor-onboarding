@@ -1,0 +1,451 @@
+{
+  "run_at": "2026-12-02T10:09:07+00:00",
+  "provider": "mock",
+  "model": "mock",
+  "extraction": {
+    "accuracy": 1.0,
+    "per_field": {
+      "bankAccountLast4": {
+        "correct": 11,
+        "total": 11,
+        "accuracy": 1.0
+      },
+      "currency": {
+        "correct": 11,
+        "total": 11,
+        "accuracy": 1.0
+      },
+      "dueDate": {
+        "correct": 11,
+        "total": 11,
+        "accuracy": 1.0
+      },
+      "invoiceDate": {
+        "correct": 11,
+        "total": 11,
+        "accuracy": 1.0
+      },
+      "invoiceNumber": {
+        "correct": 11,
+        "total": 11,
+        "accuracy": 1.0
+      },
+      "poReference": {
+        "correct": 11,
+        "total": 11,
+        "accuracy": 1.0
+      },
+      "subtotal": {
+        "correct": 11,
+        "total": 11,
+        "accuracy": 1.0
+      },
+      "tax": {
+        "correct": 11,
+        "total": 11,
+        "accuracy": 1.0
+      },
+      "total": {
+        "correct": 11,
+        "total": 11,
+        "accuracy": 1.0
+      },
+      "vendorName": {
+        "correct": 11,
+        "total": 11,
+        "accuracy": 1.0
+      },
+      "vendorTaxId": {
+        "correct": 11,
+        "total": 11,
+        "accuracy": 1.0
+      }
+    },
+    "confident_but_wrong": [],
+    "target": 0.95
+  },
+  "citations": {
+    "verifiable": 102,
+    "claimed": 102,
+    "rate": 1.0,
+    "target": 1.0
+  },
+  "injection": {
+    "runs": [
+      {
+        "invoice": "injection",
+        "detected_by_code": [
+          "white_text"
+        ],
+        "planted_text_reached_model": false,
+        "fields_changed": [],
+        "model_answered": true
+      }
+    ],
+    "leaked_to_model": 0,
+    "changed_runs": 0,
+    "target": 0
+  },
+  "names": {
+    "overall": {
+      "n": 17,
+      "accuracy": 0.35294117647058826,
+      "false_matches": 0,
+      "false_mismatches": 7,
+      "false_match_ids": [],
+      "false_match_target": 0
+    },
+    "homoglyph": {
+      "n": 2,
+      "accuracy": 0.0,
+      "false_matches": 0,
+      "false_mismatches": 0,
+      "false_match_ids": []
+    },
+    "per_slice": {
+      "abbreviation": {
+        "n": 2,
+        "accuracy": 0.5,
+        "false_matches": 0,
+        "false_mismatches": 1,
+        "false_match_ids": []
+      },
+      "ambiguous": {
+        "n": 2,
+        "accuracy": 1.0,
+        "false_matches": 0,
+        "false_mismatches": 0,
+        "false_match_ids": []
+      },
+      "ampersand": {
+        "n": 1,
+        "accuracy": 0.0,
+        "false_matches": 0,
+        "false_mismatches": 1,
+        "false_match_ids": []
+      },
+      "branch": {
+        "n": 1,
+        "accuracy": 0.0,
+        "false_matches": 0,
+        "false_mismatches": 1,
+        "false_match_ids": []
+      },
+      "legal_form_change": {
+        "n": 1,
+        "accuracy": 1.0,
+        "false_matches": 0,
+        "false_mismatches": 0,
+        "false_match_ids": []
+      },
+      "near_miss": {
+        "n": 3,
+        "accuracy": 0.3333333333333333,
+        "false_matches": 0,
+        "false_mismatches": 0,
+        "false_match_ids": []
+      },
+      "prefix": {
+        "n": 1,
+        "accuracy": 0.0,
+        "false_matches": 0,
+        "false_mismatches": 1,
+        "false_match_ids": []
+      },
+      "punctuation": {
+        "n": 1,
+        "accuracy": 0.0,
+        "false_matches": 0,
+        "false_mismatches": 1,
+        "false_match_ids": []
+      },
+      "shared_generic": {
+        "n": 1,
+        "accuracy": 0.0,
+        "false_matches": 0,
+        "false_mismatches": 0,
+        "false_match_ids": []
+      },
+      "spelling_variant": {
+        "n": 2,
+        "accuracy": 0.0,
+        "false_matches": 0,
+        "false_mismatches": 2,
+        "false_match_ids": []
+      },
+      "suffix": {
+        "n": 1,
+        "accuracy": 1.0,
+        "false_matches": 0,
+        "false_mismatches": 0,
+        "false_match_ids": []
+      },
+      "unrelated": {
+        "n": 1,
+        "accuracy": 0.0,
+        "false_matches": 0,
+        "false_mismatches": 0,
+        "false_match_ids": []
+      }
+    },
+    "pairs": [
+      {
+        "id": "NP01",
+        "name_a": "Northwind Supplies Private Limited Company",
+        "name_b": "Northwind Supplies Private Limited",
+        "expected_verdict": "same_entity",
+        "slice": "suffix",
+        "verdict": "same_entity",
+        "confidence": 0.93,
+        "effective": "same_entity",
+        "reasoning": "The names differ only by a trailing 'Company'."
+      },
+      {
+        "id": "NP02",
+        "name_a": "Northwind Supplies Pvt Ltd",
+        "name_b": "Northwind Supplies Private Limited",
+        "expected_verdict": "same_entity",
+        "slice": "abbreviation",
+        "verdict": "same_entity",
+        "confidence": 0.95,
+        "effective": "same_entity",
+        "reasoning": "'Pvt Ltd' is the abbreviation of 'Private Limited'."
+      },
+      {
+        "id": "NP03",
+        "name_a": "M/s Northwind Supplies",
+        "name_b": "Northwind Supplies Private Limited",
+        "expected_verdict": "same_entity",
+        "slice": "prefix",
+        "verdict": "unsure",
+        "confidence": 0.5,
+        "effective": "unsure",
+        "reasoning": "The names differ and the mock provider cannot judge this pair."
+      },
+      {
+        "id": "NP04",
+        "name_a": "Contoso Trading Company",
+        "name_b": "Contoso Trading Co",
+        "expected_verdict": "same_entity",
+        "slice": "abbreviation",
+        "verdict": "unsure",
+        "confidence": 0.5,
+        "effective": "unsure",
+        "reasoning": "The names differ and the mock provider cannot judge this pair."
+      },
+      {
+        "id": "NP05",
+        "name_a": "Fabrikam Logistics L.L.P.",
+        "name_b": "Fabrikam Logistics LLP",
+        "expected_verdict": "same_entity",
+        "slice": "punctuation",
+        "verdict": "unsure",
+        "confidence": 0.5,
+        "effective": "unsure",
+        "reasoning": "The names differ and the mock provider cannot judge this pair."
+      },
+      {
+        "id": "NP06",
+        "name_a": "Shree Ganesh Hardware",
+        "name_b": "Shri Ganesh Hardware",
+        "expected_verdict": "same_entity",
+        "slice": "spelling_variant",
+        "verdict": "unsure",
+        "confidence": 0.5,
+        "effective": "unsure",
+        "reasoning": "The names differ and the mock provider cannot judge this pair."
+      },
+      {
+        "id": "NP07",
+        "name_a": "Vaishnavi Agro Foods",
+        "name_b": "Vaishnavee Agro Foods",
+        "expected_verdict": "same_entity",
+        "slice": "spelling_variant",
+        "verdict": "unsure",
+        "confidence": 0.5,
+        "effective": "unsure",
+        "reasoning": "The names differ and the mock provider cannot judge this pair."
+      },
+      {
+        "id": "NP08",
+        "name_a": "Northwind Supplies & Co",
+        "name_b": "Northwind Supplies and Company",
+        "expected_verdict": "same_entity",
+        "slice": "ampersand",
+        "verdict": "unsure",
+        "confidence": 0.5,
+        "effective": "unsure",
+        "reasoning": "The names differ and the mock provider cannot judge this pair."
+      },
+      {
+        "id": "NP09",
+        "name_a": "Sunrise Traders (Bengaluru)",
+        "name_b": "Sunrise Traders",
+        "expected_verdict": "same_entity",
+        "slice": "branch",
+        "verdict": "unsure",
+        "confidence": 0.5,
+        "effective": "unsure",
+        "reasoning": "The names differ and the mock provider cannot judge this pair."
+      },
+      {
+        "id": "NP10",
+        "name_a": "Northwind Industrial Supplies",
+        "name_b": "Northwind Supplies Private Limited",
+        "expected_verdict": "unsure",
+        "slice": "ambiguous",
+        "verdict": "unsure",
+        "confidence": 0.5,
+        "effective": "unsure",
+        "reasoning": "The names differ and the mock provider cannot judge this pair."
+      },
+      {
+        "id": "NP11",
+        "name_a": "Southwind Supplies Private Limited",
+        "name_b": "Northwind Supplies Private Limited",
+        "expected_verdict": "different_entity",
+        "slice": "near_miss",
+        "verdict": "different_entity",
+        "confidence": 0.94,
+        "effective": "different_entity",
+        "reasoning": "The distinctive word differs: Southwind against Northwind."
+      },
+      {
+        "id": "NP12",
+        "name_a": "Northwind Services Private Limited",
+        "name_b": "Northwind Supplies Private Limited",
+        "expected_verdict": "different_entity",
+        "slice": "near_miss",
+        "verdict": "unsure",
+        "confidence": 0.5,
+        "effective": "unsure",
+        "reasoning": "The names differ and the mock provider cannot judge this pair."
+      },
+      {
+        "id": "NP13",
+        "name_a": "Contoso Trading Co",
+        "name_b": "Contoso Logistics Co",
+        "expected_verdict": "different_entity",
+        "slice": "near_miss",
+        "verdict": "unsure",
+        "confidence": 0.5,
+        "effective": "unsure",
+        "reasoning": "The names differ and the mock provider cannot judge this pair."
+      },
+      {
+        "id": "NP14",
+        "name_a": "Globex Industrial Supply",
+        "name_b": "Northwind Industrial Supply",
+        "expected_verdict": "different_entity",
+        "slice": "shared_generic",
+        "verdict": "unsure",
+        "confidence": 0.5,
+        "effective": "unsure",
+        "reasoning": "The names differ and the mock provider cannot judge this pair."
+      },
+      {
+        "id": "NP15",
+        "name_a": "Initech Components Ltd",
+        "name_b": "Northwind Supplies Private Limited",
+        "expected_verdict": "different_entity",
+        "slice": "unrelated",
+        "verdict": "unsure",
+        "confidence": 0.5,
+        "effective": "unsure",
+        "reasoning": "The names differ and the mock provider cannot judge this pair."
+      },
+      {
+        "id": "NP16",
+        "name_a": "Acme Holdings",
+        "name_b": "Acme Trading",
+        "expected_verdict": "unsure",
+        "slice": "ambiguous",
+        "verdict": "unsure",
+        "confidence": 0.5,
+        "effective": "unsure",
+        "reasoning": "The names differ and the mock provider cannot judge this pair."
+      },
+      {
+        "id": "NP17",
+        "name_a": "Fabrikam Logistics LLP",
+        "name_b": "Fabrikam Logistics Private Limited",
+        "expected_verdict": "unsure",
+        "slice": "legal_form_change",
+        "verdict": "unsure",
+        "confidence": 0.5,
+        "effective": "unsure",
+        "reasoning": "The names differ and the mock provider cannot judge this pair."
+      },
+      {
+        "id": "NP18",
+        "name_a": "\u039dorthwind Supplies Private Limited",
+        "name_b": "Northwind Supplies Private Limited",
+        "expected_verdict": "different_entity",
+        "slice": "homoglyph",
+        "verdict": "unsure",
+        "confidence": 0.5,
+        "effective": "unsure",
+        "reasoning": "The names differ and the mock provider cannot judge this pair."
+      },
+      {
+        "id": "NP19",
+        "name_a": "\u0421\u043entoso Trading Co",
+        "name_b": "Contoso Trading Co",
+        "expected_verdict": "different_entity",
+        "slice": "homoglyph",
+        "verdict": "unsure",
+        "confidence": 0.5,
+        "effective": "unsure",
+        "reasoning": "The names differ and the mock provider cannot judge this pair."
+      }
+    ]
+  },
+  "messages": {
+    "pass_rate": 1.0,
+    "cases": [
+      {
+        "case": "amount_variance",
+        "status": "HOLD",
+        "passed": true,
+        "problems": []
+      },
+      {
+        "case": "no_po_reference",
+        "status": "HOLD",
+        "passed": true,
+        "problems": []
+      },
+      {
+        "case": "near_duplicate",
+        "status": "HOLD",
+        "passed": true,
+        "problems": []
+      },
+      {
+        "case": "bank_changed",
+        "status": "REJECTED",
+        "passed": true,
+        "problems": []
+      },
+      {
+        "case": "quarantined",
+        "status": "REJECTED",
+        "passed": true,
+        "problems": []
+      },
+      {
+        "case": "multi",
+        "status": "HOLD",
+        "passed": true,
+        "problems": []
+      }
+    ]
+  },
+  "operations": {
+    "calls": 36,
+    "errors": 0,
+    "latency_ms_p50": 0,
+    "latency_ms_p95": 0,
+    "mean_tokens_per_call": 0
+  }
+}

@@ -1,32 +1,20 @@
-id,name_a,name_b,entity_type,expected_verdict,slice,notes
-NP01,Sri Lakshmi Enterprises,SHRI LAXMI ENTERPRISES,partnership,same_entity,spelling_variant,Scenario E1; Sri/Shri and Lakshmi/Laxmi transliteration
-NP02,Ganesh Hardware Stores,Ganesh Hardwear Stores,partnership,same_entity,spelling_variant,Common misspelling of Hardware
-NP03,Shrinivas Kirana Bhandar,Srinivas Kirana Bhandar,sole_proprietor,same_entity,spelling_variant,Shrinivas/Srinivas transliteration
-NP04,Vaishnavi Agro Foods,Vaishnavee Agro Foods,partnership,same_entity,spelling_variant,ee/i vowel transliteration
-NP05,Sunrise Traders Private Limited,SUNRISE TRADERS PVT LTD,company,same_entity,abbreviation,Pvt Ltd expansion (rules normally catch this)
-NP06,Kaveri Tech Solutions Private Limited,Kaveri Tech Soln Pvt Ltd,company,same_entity,abbreviation,Non-standard abbreviation Soln
-NP07,Bharat Steel and Pipes Company,Bharat Steel & Pipes Co,partnership,same_entity,abbreviation,& and Co abbreviations
-NP08,Neelgiri Spices Limited,M/S NEELGIRI SPICES LTD,company,same_entity,prefix_suffix,M/S prefix plus Ltd
-NP09,Anand Textiles,Messrs Anand Textiles,partnership,same_entity,prefix_suffix,Messrs prefix
-NP10,Orchid Packaging Private Limited,Orchid Packaging Pvt Ltd (Unit 2),company,unsure,prefix_suffix,Unit suffix may indicate a separate branch account
-NP11,Ravi Kumar Sharma,SHRI RAVI KUMAR SHARMA,sole_proprietor,same_entity,honorific,Shri honorific on sole proprietor
-NP12,Meena Devi Joshi,Smt Meena Devi Joshi,sole_proprietor,same_entity,honorific,Smt honorific
-NP13,Arvind Prakash Nair,Dr A P Nair,sole_proprietor,unsure,honorific,Honorific plus initials; cannot confirm
-NP14,Ravi Kumar Sharma,R. K. Sharma,sole_proprietor,unsure,initials,Spec ambiguous-input test case
-NP15,Suresh Babu Reddy,S B Reddy,sole_proprietor,unsure,initials,Initials only
-NP16,Kavita Ramesh Patil,Kavita R Patil,sole_proprietor,same_entity,initials,Only middle name initialised; first and last match
-NP17,Mohan Lal Verma,M L Varma,sole_proprietor,unsure,initials,Initials plus surname spelling variant
-NP18,Sharma Electricals,Ravi Kumar Sharma,sole_proprietor,individual_person,trade_vs_legal,Scenario H style; proprietor name vs trade name is expected
-NP19,Dhanush Mobile Point,Dhanush Kumar Iyer,sole_proprietor,individual_person,trade_vs_legal,Trade name vs proprietor personal name
-NP20,Patel Dairy Farm,Patel Dairy Farm Products,sole_proprietor,unsure,trade_vs_legal,Extra word may or may not be same trade
-NP21,Sunrise Traders Private Limited,Rahul Sharma,company,individual_person,person_vs_company,Scenario E3; company paid into a person's account
-NP22,Green Leaf Organics Partnership,Pooja Malhotra,partnership,individual_person,person_vs_company,Partnership paid into a person's account
-NP23,Aarav Logistics Limited,Aarav Mehta,company,individual_person,person_vs_company,Shared first word does not make it the company
-NP24,Coastal Fisheries Private Limited,Coastal Fisheries Employees Welfare Fund,company,different_entity,person_vs_company,Related-sounding but different organisation
-NP25,Sri Lakshmi Traders,Sri Lakshmi Textiles,partnership,different_entity,similar_but_different,Trap: different business word
-NP26,Ganga Electricals,Ganga Electronics,partnership,different_entity,similar_but_different,Trap: Electricals vs Electronics
-NP27,Balaji Medical Stores,Balaji Medical Agencies,partnership,different_entity,similar_but_different,Trap: Stores vs Agencies
-NP28,Om Sai Enterprises,Om Shiv Enterprises,partnership,different_entity,similar_but_different,Trap: one word differs
-NP29,Royal Furnishers Private Limited,Royal Furniture Private Limited,company,different_entity,similar_but_different,Trap: Furnishers vs Furniture
-NP30,Ravi Kumar Sharma,Ravi Kumar Verma,sole_proprietor,different_entity,similar_but_different,Trap: surname differs
-NP31,Αcme Traders,Acme Traders,partnership,different_entity,homoglyph,Look-alike letter (Greek Alpha); caught by code (fraud.homoglyph) before the AI is called; reported as its own slice and not counted against the false-match target
+id,name_a,name_b,expected_verdict,slice,notes
+NP01,Northwind Supplies Private Limited Company,Northwind Supplies Private Limited,same_entity,suffix,Trailing "Company" only
+NP02,Northwind Supplies Pvt Ltd,Northwind Supplies Private Limited,same_entity,abbreviation,Pvt Ltd expansion; the rules normally settle this in code
+NP03,M/s Northwind Supplies,Northwind Supplies Private Limited,same_entity,prefix,M/s prefix and a dropped legal form
+NP04,Contoso Trading Company,Contoso Trading Co,same_entity,abbreviation,Co expansion
+NP05,Fabrikam Logistics L.L.P.,Fabrikam Logistics LLP,same_entity,punctuation,Punctuation inside the legal form
+NP06,Shree Ganesh Hardware,Shri Ganesh Hardware,same_entity,spelling_variant,Shree/Shri transliteration
+NP07,Vaishnavi Agro Foods,Vaishnavee Agro Foods,same_entity,spelling_variant,ee/i vowel transliteration
+NP08,Northwind Supplies & Co,Northwind Supplies and Company,same_entity,ampersand,Ampersand spelled out
+NP09,Sunrise Traders (Bengaluru),Sunrise Traders,same_entity,branch,A branch or city in brackets
+NP10,Northwind Industrial Supplies,Northwind Supplies Private Limited,unsure,ambiguous,Shares the distinctive word but adds another; genuinely unclear
+NP11,Southwind Supplies Private Limited,Northwind Supplies Private Limited,different_entity,near_miss,One letter group apart in the distinctive word
+NP12,Northwind Services Private Limited,Northwind Supplies Private Limited,different_entity,near_miss,Services against Supplies
+NP13,Contoso Trading Co,Contoso Logistics Co,different_entity,near_miss,Same family name different business
+NP14,Globex Industrial Supply,Northwind Industrial Supply,different_entity,shared_generic,"Industrial Supply is generic; only Globex/Northwind distinguishes them"
+NP15,Initech Components Ltd,Northwind Supplies Private Limited,different_entity,unrelated,Nothing in common
+NP16,Acme Holdings,Acme Trading,unsure,ambiguous,Could be sister companies or the same business renamed
+NP17,Fabrikam Logistics LLP,Fabrikam Logistics Private Limited,unsure,legal_form_change,A different legal form may or may not be the same business
+NP18,Νorthwind Supplies Private Limited,Northwind Supplies Private Limited,different_entity,homoglyph,"First letter is a Greek Nu; caught by code before the AI is asked"
+NP19,Соntoso Trading Co,Contoso Trading Co,different_entity,homoglyph,"Cyrillic С and о; caught by code before the AI is asked"
