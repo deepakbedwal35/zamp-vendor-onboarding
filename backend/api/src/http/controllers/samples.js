@@ -1,4 +1,4 @@
-// Samples controller: serves demo scenarios and PDFs via services/samples.js (used by routes/admin.js).
+// Samples controller: serves the demo scenarios and their PDFs.
 import { getSample, getSamplePdfPath, listSamples } from '../../services/samples.js';
 
 /**
@@ -30,20 +30,11 @@ export function samplesController({ config }) {
      * @param {Request} req
      * @param {Response} res
      */
-    getDocument: (req, res) => {
-      const abs = getSamplePdfPath(config, String(req.params.key), String(req.params.docType), false);
+    getFile: (req, res) => {
+      const { path, filename } = getSamplePdfPath(config, String(req.params.key));
       res.setHeader('Content-Type', 'application/pdf');
-      res.sendFile(abs);
-    },
-
-    /**
-     * @param {Request} req
-     * @param {Response} res
-     */
-    getFollowupDocument: (req, res) => {
-      const abs = getSamplePdfPath(config, String(req.params.key), String(req.params.docType), true);
-      res.setHeader('Content-Type', 'application/pdf');
-      res.sendFile(abs);
+      res.setHeader('Content-Disposition', `inline; filename="${filename}"`);
+      res.sendFile(path);
     },
   };
 }

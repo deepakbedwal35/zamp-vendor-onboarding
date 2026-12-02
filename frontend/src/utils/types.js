@@ -1,12 +1,12 @@
 // Shapes returned by the API, as listed in docs/contracts.md §3.
 
 /**
- * @typedef {import('@onboard/rules').Check} Check
- * @typedef {import('@onboard/rules').CheckResult} CheckResult
- * @typedef {import('@onboard/rules').DocType} DocType
- * @typedef {import('@onboard/rules').MerchantForm} MerchantForm
- * @typedef {import('@onboard/rules').Risk} Risk
- * @typedef {import('@onboard/rules').Status} Status
+ * @typedef {import('@ap/rules').Check} Check
+ * @typedef {import('@ap/rules').CheckResult} CheckResult
+ * @typedef {import('@ap/rules').DocType} DocType
+ * @typedef {import('@ap/rules').MerchantForm} MerchantForm
+ * @typedef {import('@ap/rules').Risk} Risk
+ * @typedef {import('@ap/rules').Status} Status
  */
 
 /**

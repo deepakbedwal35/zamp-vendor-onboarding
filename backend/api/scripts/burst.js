@@ -4,7 +4,7 @@
  * Shows how fast the API accepts them (it only queues), how long until every one is decided,
  * and, given DATABASE_URL, which worker ran each job. Run with 1 worker, then 3, and compare.
  *
- *   BURST_COUNT=30 DATABASE_URL=postgres://... npm run burst -w @onboard/api
+ *   BURST_COUNT=30 DATABASE_URL=postgres://... npm run burst -w @ap/api
  */
 import pg from 'pg';
 import { download, post, send, Session, waitForDecision } from './client.js';

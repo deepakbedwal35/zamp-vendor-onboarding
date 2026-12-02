@@ -1,6 +1,6 @@
 // Auth controller: validates signup/login requests, calls services/auth.js, and sets/clears session cookies (used by routes/auth.js).
 import { z } from 'zod';
-import { loginUser, signupMerchant } from '../../services/auth.js';
+import { demoLogin, listDemoAccounts, loginUser, signupVendor } from '../../services/auth.js';
 import { clearSession, currentUser, setSession } from '../middleware/auth.js';
 import { parse } from '../middleware/error.js';
 
@@ -24,7 +24,7 @@ export function authController({ db, config }) {
      */
     signup: async (req, res) => {
       const { email, password } = parse(credentials, req.body);
-      const user = await signupMerchant(db, email, password);
+      const user = await signupVendor(db, email, password);
       setSession(res, config, user);
       res.status(201).json({ user });
     },
@@ -54,7 +54,19 @@ export function authController({ db, config }) {
      * @param {Response} res
      */
     me: (_req, res) => {
-      res.json({ user: currentUser(res) });
+      res.json({ user: currentUser(res) ?? null, demoAccounts: listDemoAccounts(config) });
+    },
+
+    /**
+     * Sign in as a seeded demo account with one click. Refused unless DEMO_MODE is on.
+     * @param {Request} req
+     * @param {Response} res
+     */
+    demo: async (req, res) => {
+      const { role } = parse(z.object({ role: z.enum(['admin', 'reviewer', 'vendor']) }), req.body);
+      const user = await demoLogin(db, config, role);
+      setSession(res, config, user);
+      res.json({ user });
     },
   };
 }

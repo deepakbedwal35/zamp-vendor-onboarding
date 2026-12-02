@@ -4,12 +4,16 @@ import { loadConfig, loadEnvFile } from './config/index.js';
 import { openDatabase } from './db/database.js';
 import { createApp } from './http/app.js';
 import { Worker } from './jobs/worker.js';
-import { seedStaffAccounts } from './services/auth.js';
+import { seedReferenceData } from './scripts/seed-reference.js';
+import { seedDemoAccounts } from './services/auth.js';
 
 loadEnvFile();
 const config = loadConfig(process.env);
 const db = await openDatabase(config.databaseUrl, config.dbPoolMax);
-await seedStaffAccounts(db, config);
+// The vendor master and PO register are reference data the matcher cannot work
+// without, so a fresh database is seeded with the synthetic set before serving.
+if (config.demoMode) await seedReferenceData(db);
+await seedDemoAccounts(db, config);
 const ai = new HttpAiClient(config.ai);
 
 // Simplest setup: this process also runs a queue worker. To scale, set RUN_WORKER=false on the API

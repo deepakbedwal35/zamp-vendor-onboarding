@@ -24,12 +24,13 @@ const schema = z.object({
   AI_SERVICE_URL: z.string().url().default('http://localhost:8000'),
   AI_INTERNAL_TOKEN: z.string().default(''),
   AI_TIMEOUT_MS: z.coerce.number().int().positive().default(25_000),
-  AI_CONFIDENCE_THRESHOLD: z.coerce.number().min(0).max(1).default(0.7),
   NAME_MATCH_THRESHOLD: z.coerce.number().min(0).max(1).default(0.8),
+  MAX_UPLOAD_BYTES: z.coerce.number().int().positive().default(10 * 1024 * 1024),
   DEMO_MODE: z.enum(['true', 'false']).default('true'),
   SAMPLES_DIR: z.string().default(`${REPO_ROOT}samples`),
   SEED_REVIEWER_PASSWORD: z.string().default(''),
   SEED_ADMIN_PASSWORD: z.string().default(''),
+  SEED_VENDOR_PASSWORD: z.string().default(''),
   // Production image only: the folder with the built web app, which the API then serves (one origin, no CORS).
   WEB_DIST_DIR: z.string().default(''),
 });
@@ -49,7 +50,7 @@ export function loadConfig(env) {
   let databaseUrl = e.DATABASE_URL;
   if (!databaseUrl) {
     if (e.NODE_ENV === 'production') throw new Error('DATABASE_URL must be set in production');
-    databaseUrl = 'postgres://onboard:onboard-local-dev@localhost:5433/onboardcheck';
+    databaseUrl = 'postgres://invoicecheck:invoicecheck-local-dev@localhost:5433/invoicecheck';
   }
   return {
     env: e.NODE_ENV,
@@ -59,11 +60,15 @@ export function loadConfig(env) {
     worker: { embedded: e.RUN_WORKER === 'true', concurrency: e.WORKER_CONCURRENCY, pollMs: e.WORKER_POLL_MS, staleAfterSeconds: e.JOB_STALE_SECONDS },
     jwtSecret,
     ai: { url: e.AI_SERVICE_URL, token: e.AI_INTERNAL_TOKEN, timeoutMs: e.AI_TIMEOUT_MS },
-    confidenceThreshold: e.AI_CONFIDENCE_THRESHOLD,
     nameMatchThreshold: e.NAME_MATCH_THRESHOLD,
+    maxUploadBytes: e.MAX_UPLOAD_BYTES,
     demoMode: e.DEMO_MODE === 'true',
     samplesDir: e.SAMPLES_DIR,
-    seed: { reviewerPassword: e.SEED_REVIEWER_PASSWORD, adminPassword: e.SEED_ADMIN_PASSWORD },
+    seed: {
+      reviewerPassword: e.SEED_REVIEWER_PASSWORD,
+      adminPassword: e.SEED_ADMIN_PASSWORD,
+      vendorPassword: e.SEED_VENDOR_PASSWORD,
+    },
     webDistDir: e.WEB_DIST_DIR || null,
   };
 }

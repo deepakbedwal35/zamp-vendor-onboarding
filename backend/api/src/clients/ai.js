@@ -1,19 +1,18 @@
-// HTTP client for the Python AI service with Zod response validation (used by server.js, worker.js, pipeline).
+// HTTP client for the Python AI service, with Zod validation of everything it returns.
+// The API trusts nothing that crosses a network boundary, the AI service included.
 import { z } from 'zod';
 
 /**
- * @typedef {import('@onboard/rules').ActionItem} ActionItem
- * @typedef {import('@onboard/rules').DocType} DocType
- * @typedef {import('@onboard/rules').DraftMessage} DraftMessage
- * @typedef {import('@onboard/rules').EntityType} EntityType
- * @typedef {import('@onboard/rules').Extraction} Extraction
- * @typedef {import('@onboard/rules').NameJudgment} NameJudgment
- * @typedef {import('@onboard/rules').Status} Status
+ * @typedef {import('@ap/rules').ActionItem} ActionItem
+ * @typedef {import('@ap/rules').DraftMessage} DraftMessage
+ * @typedef {import('@ap/rules').NameJudgment} NameJudgment
+ * @typedef {import('@ap/rules').Status} Status
  * @typedef {import('../types.js').AiClient} AiClient
  * @typedef {import('../types.js').AiMeta} AiMeta
+ * @typedef {import('../types.js').RawExtraction} RawExtraction
  */
 
-/** Any failure talking to the AI service. The pipeline turns it into "manual review needed", never a crash. */
+/** Any failure talking to the AI service. The pipeline turns it into "a human must read this", never a crash. */
 export class AiUnavailableError extends Error {}
 
 const meta = z
@@ -24,25 +23,55 @@ const meta = z
     input_tokens: z.number().int().nonnegative(),
     output_tokens: z.number().int().nonnegative(),
   })
-  .transform((m) => ({ model: m.model, promptVersion: m.prompt_version, latencyMs: m.latency_ms, inputTokens: m.input_tokens, outputTokens: m.output_tokens }));
+  .transform((m) => ({
+    model: m.model,
+    promptVersion: m.prompt_version,
+    latencyMs: m.latency_ms,
+    inputTokens: m.input_tokens,
+    outputTokens: m.output_tokens,
+  }));
 
-const field = z.object({ value: z.string().nullable(), confidence: z.number().min(0).max(1) });
+/** Where on the page a value was read from, so a reviewer can check it against the PDF. */
+const provenance = z
+  .object({
+    page: z.number().int().positive().max(100).optional(),
+    snippet: z.string().max(300).optional(),
+    source: z.enum(['text_layer', 'ocr', 'inferred']).optional(),
+  })
+  .optional();
 
-// Validate the AI service's answers too: the API trusts nothing that crosses a network boundary.
+/** Values arrive as strings: the rules parse amounts and dates, so the model never has to. */
+const field = z.object({
+  value: z.string().max(500).nullable(),
+  confidence: z.number().min(0).max(1),
+  provenance,
+});
+
+const lineItem = z.object({
+  description: field.optional(),
+  quantity: field.optional(),
+  unitPrice: field.optional(),
+  amount: field.optional(),
+  taxRate: field.optional(),
+  taxInclusive: z.object({ value: z.boolean().nullable(), confidence: z.number().min(0).max(1) }).optional(),
+});
+
 const extractResponse = z.object({
-  doc_type_detected: z.enum(['tax_certificate', 'bank_proof', 'other']),
   is_scanned: z.boolean(),
   hidden_text: z.object({
     found: z.boolean(),
-    reasons: z.array(z.string()).max(10),
-    snippets: z.array(z.string().max(500)).max(3),
+    reasons: z.array(z.string().max(200)).max(10),
+    snippets: z.array(z.string().max(500)).max(5),
   }),
-  fields: z.record(z.string(), field),
+  fields: z.record(z.string().max(60), field),
+  // Capped: a document claiming thousands of lines is a malformed or hostile input,
+  // not an invoice, and must not be allowed to exhaust memory downstream.
+  line_items: z.array(lineItem).max(200).default([]),
   meta,
 });
 
 const judgeResponse = z.object({
-  verdict: z.enum(['same_entity', 'different_entity', 'individual_person', 'unsure']),
+  verdict: z.enum(['same_entity', 'different_entity', 'unsure']),
   confidence: z.number().min(0).max(1),
   reasoning: z.string().max(1000),
   meta,
@@ -51,7 +80,7 @@ const judgeResponse = z.object({
 const draftResponse = z.object({
   subject: z.string().max(300),
   body: z.string().max(5000),
-  covered_action_ids: z.array(z.string()),
+  covered_action_ids: z.array(z.string().max(60)).max(30),
   meta,
 });
 
@@ -91,38 +120,56 @@ export class HttpAiClient {
   }
 
   /**
+   * Read one invoice PDF.
    * @param {Buffer} file
    * @param {string} filename
-   * @param {DocType} expectedDocType
-   * @returns {Promise<Extraction & { meta: AiMeta }>}
+   * @returns {Promise<RawExtraction & { meta: AiMeta }>}
    */
-  async extract(file, filename, expectedDocType) {
+  async extract(file, filename) {
     const form = new FormData();
     form.append('file', new Blob([new Uint8Array(file)], { type: 'application/pdf' }), filename);
-    form.append('expected_doc_type', expectedDocType);
     const r = await this.call('/extract', form, extractResponse, false);
-    return { docTypeDetected: r.doc_type_detected, isScanned: r.is_scanned, hiddenText: r.hidden_text, fields: r.fields, meta: r.meta };
+    return {
+      isScanned: r.is_scanned,
+      hiddenText: r.hidden_text,
+      fields: r.fields,
+      lineItems: r.line_items,
+      meta: r.meta,
+    };
   }
 
   /**
+   * Ask whether two differently-written vendor names are the same business.
    * @param {string} nameA
    * @param {string} nameB
-   * @param {EntityType} entityType
+   * @param {string[]} [alsoTry]
    * @returns {Promise<NameJudgment & { meta: AiMeta }>}
    */
-  async judgeNames(nameA, nameB, entityType) {
-    const r = await this.call('/judge/name-match', JSON.stringify({ name_a: nameA, name_b: nameB, entity_type: entityType }), judgeResponse);
+  async judgeNames(nameA, nameB, alsoTry = []) {
+    const r = await this.call(
+      '/judge/vendor-name',
+      JSON.stringify({ name_a: nameA, name_b: nameB, also_known_as: alsoTry }),
+      judgeResponse,
+    );
     return { verdict: r.verdict, confidence: r.confidence, reasoning: r.reasoning, meta: r.meta };
   }
 
   /**
-   * @param {string} firstName
-   * @param {Status} status
-   * @param {ActionItem[]} actionItems
+   * Draft the vendor query. Verified by code before anything can be sent.
+   * @param {{ vendorName: string, invoiceNumber: string | null, status: Status, actionItems: ActionItem[] }} input
    * @returns {Promise<DraftMessage & { meta: AiMeta }>}
    */
-  async draftMessage(firstName, status, actionItems) {
-    const r = await this.call('/draft-message', JSON.stringify({ merchant_first_name: firstName, status, action_items: actionItems }), draftResponse);
+  async draftMessage(input) {
+    const r = await this.call(
+      '/draft-message',
+      JSON.stringify({
+        vendor_name: input.vendorName,
+        invoice_number: input.invoiceNumber,
+        status: input.status,
+        action_items: input.actionItems,
+      }),
+      draftResponse,
+    );
     return { subject: r.subject, body: r.body, coveredActionIds: r.covered_action_ids, meta: r.meta };
   }
 }

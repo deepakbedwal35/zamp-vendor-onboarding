@@ -6,7 +6,7 @@ import helmet from 'helmet';
 import { readSession } from './middleware/auth.js';
 import { errorHandler } from './middleware/error.js';
 import { adminRoutes, sampleRoutes } from './routes/admin.js';
-import { applicationRoutes } from './routes/applications.js';
+import { invoiceRoutes } from './routes/invoices.js';
 import { authRoutes } from './routes/auth.js';
 import { reviewRoutes } from './routes/review.js';
 
@@ -34,7 +34,7 @@ export function createApp(deps) {
 
   const api = express.Router();
   api.use(authRoutes(deps));
-  api.use(applicationRoutes(deps));
+  api.use(invoiceRoutes(deps));
   api.use(reviewRoutes(deps));
   api.use(adminRoutes(deps));
   api.use(sampleRoutes(deps));
