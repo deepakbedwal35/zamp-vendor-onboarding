@@ -1,10 +1,11 @@
-// Runs repository: SQL queries for runs, run steps, AI call logs, and review stats (used by services, pipeline, views).
+// Runs repository: processing attempts, their persisted stages, AI call logs, and
+// the counts the dashboard shows (used by services, pipeline, views).
 import { newId } from '../db/database.js';
 
 /**
- * @typedef {import('@onboard/rules').Check} Check
- * @typedef {import('@onboard/rules').Decision} Decision
- * @typedef {import('@onboard/rules').MerchantForm} MerchantForm
+ * @typedef {import('@ap/rules').Check} Check
+ * @typedef {import('@ap/rules').Decision} Decision
+ * @typedef {import('@ap/rules').MatchResult} MatchResult
  * @typedef {import('../types.js').AiMeta} AiMeta
  * @typedef {import('../types.js').Db} Db
  * @typedef {import('../types.js').RunRow} RunRow
@@ -17,97 +18,68 @@ import { newId } from '../db/database.js';
  * @returns {Promise<RunRow | undefined>}
  */
 export function findRunById(db, id) {
-  return db.one('SELECT * FROM runs WHERE id = $1', [id]);
+  return /** @type {Promise<RunRow | undefined>} */ (db.one('SELECT * FROM runs WHERE id = $1', [id]));
 }
 
 /**
  * @param {Db} db
  * @param {string} id
- * @returns {Promise<{ status: string } | undefined>}
+ * @returns {Promise<(RunRow & { invoice_number: string | null, vendor_name: string | null, po_number: string | null, filename: string, extracted: any, is_scanned: boolean | null }) | undefined>}
  */
-export function findRunStatus(db, id) {
-  return db.one('SELECT status FROM runs WHERE id = $1', [id]);
+export function findRunForReview(db, id) {
+  return /** @type {any} */ (db.one(
+    `SELECT r.*, i.invoice_number, i.filename, i.extracted, i.is_scanned, i.sha256,
+            v.name AS vendor_name, v.bank_account_last4, po.po_number
+     FROM runs r
+     JOIN invoices i ON i.id = r.invoice_id
+     LEFT JOIN vendors v ON v.id = i.vendor_id
+     LEFT JOIN purchase_orders po ON po.id = r.matched_po_id
+     WHERE r.id = $1`,
+    [id],
+  ));
 }
 
 /**
  * @param {Db} db
- * @param {string} merchantId
+ * @param {string} invoiceId
  * @returns {Promise<number>}
  */
-export async function nextRunNumber(db, merchantId) {
-  const row = /** @type {{ n: number }} */ (await db.one('SELECT COALESCE(MAX(run_number), 0)::int + 1 AS n FROM runs WHERE merchant_id = $1', [merchantId]));
+export async function nextRunNumber(db, invoiceId) {
+  const row = /** @type {{ n: number }} */ (await db.one(
+    'SELECT COALESCE(MAX(run_number), 0)::int + 1 AS n FROM runs WHERE invoice_id = $1', [invoiceId],
+  ));
   return row.n;
 }
 
 /**
  * @param {Db} db
- * @param {string} merchantId
+ * @param {string} invoiceId
  * @param {number} runNumber
- * @param {MerchantForm} form
  * @returns {Promise<string>}
  */
-export async function insertRun(db, merchantId, runNumber, form) {
+export async function insertRun(db, invoiceId, runNumber) {
   const id = newId();
-  await db.query("INSERT INTO runs (id, merchant_id, run_number, status, submission_snapshot) VALUES ($1, $2, $3, 'running', $4)", [
-    id, merchantId, runNumber, JSON.stringify(form),
-  ]);
+  await db.query("INSERT INTO runs (id, invoice_id, run_number, status) VALUES ($1, $2, $3, 'running')", [id, invoiceId, runNumber]);
   return id;
 }
 
 /**
+ * Every attempt at one invoice, oldest first. This is what the replay view diffs.
  * @param {Db} db
- * @param {string} merchantId
- * @returns {Promise<RunRow[]>}
+ * @param {string} invoiceId
+ * @returns {Promise<Array<{ id: string, run_number: number, status: string, override_status: string | null, risk: string | null, rules_version: string | null, started_at: Date }>>}
  */
-export function listRunsByMerchantDesc(db, merchantId) {
-  return /** @type {Promise<RunRow[]>} */ (db.query('SELECT * FROM runs WHERE merchant_id = $1 ORDER BY run_number DESC', [merchantId]));
-}
-
-/**
- * @param {Db} db
- * @param {string} merchantId
- * @returns {Promise<RunRow[]>}
- */
-export function listRunsByMerchantAsc(db, merchantId) {
-  return /** @type {Promise<RunRow[]>} */ (db.query('SELECT * FROM runs WHERE merchant_id = $1 ORDER BY run_number', [merchantId]));
-}
-
-/**
- * @param {Db} db
- * @param {string} merchantId
- * @returns {Promise<Array<{ id: string, run_number: number, status: string, override_status: string | null, started_at: Date }>>}
- */
-export function listRunHistory(db, merchantId) {
-  return db.query('SELECT id, run_number, status, override_status, started_at FROM runs WHERE merchant_id = $1 ORDER BY run_number', [merchantId]);
-}
-
-/**
- * @param {Db} db
- * @param {{ status?: string, risk?: string, needs_confirmation?: string }} f
- * @returns {Promise<Array<RunRow & { legal_name: string, trade_name: string | null }>>}
- */
-export function listReviewRuns(db, f) {
-  /** @type {string[]} */
-  const where = [];
-  /** @type {string[]} */
-  const args = [];
-  if (f.status) {
-    args.push(f.status);
-    where.push(`COALESCE(r.override_status, r.status) = $${args.length}`);
-  }
-  if (f.risk) {
-    args.push(f.risk);
-    where.push(`r.risk = $${args.length}`);
-  }
-  if (f.needs_confirmation === 'true') where.push('r.needs_confirmation AND r.confirmed_at IS NULL AND r.override_status IS NULL');
+export function listRunsForInvoice(db, invoiceId) {
   return db.query(
-    `SELECT r.*, m.legal_name, m.trade_name FROM runs r JOIN merchants m ON m.id = r.merchant_id
-     ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY r.started_at DESC LIMIT 200`,
-    args,
+    `SELECT id, run_number, status, override_status, risk, rules_version, started_at
+     FROM runs WHERE invoice_id = $1 ORDER BY run_number`,
+    [invoiceId],
   );
 }
 
 /**
+ * The numbers behind the dashboard. Straight-through means approved with no human
+ * needed at all, which is the only figure that represents work actually removed.
  * @param {Db} db
  * @returns {Promise<Record<string, number>>}
  */
@@ -116,27 +88,34 @@ export async function getReviewCounts(db) {
     `SELECT
        COUNT(*)::int AS runs,
        COUNT(*) FILTER (WHERE COALESCE(override_status, status) = 'APPROVED')::int AS approved,
-       COUNT(*) FILTER (WHERE COALESCE(override_status, status) = 'PENDING')::int  AS pending,
+       COUNT(*) FILTER (WHERE COALESCE(override_status, status) = 'HOLD')::int     AS held,
        COUNT(*) FILTER (WHERE COALESCE(override_status, status) = 'REJECTED')::int AS rejected,
        COUNT(*) FILTER (WHERE status = 'APPROVED' AND NOT needs_confirmation)::int AS "straightThrough",
        COUNT(*) FILTER (WHERE needs_confirmation AND confirmed_at IS NULL AND override_status IS NULL)::int AS "awaitingConfirmation",
-       COUNT(*) FILTER (WHERE run_number = 1 AND status = 'APPROVED')::int AS "firstRunApproved",
-       (SELECT COUNT(*)::int FROM merchants) AS merchants
+       COUNT(*) FILTER (WHERE quarantined)::int         AS quarantined,
+       COUNT(*) FILTER (WHERE has_fraud_signal)::int    AS "fraudSignals",
+       COUNT(*) FILTER (WHERE override_status IS NOT NULL)::int AS overridden,
+       (SELECT COUNT(*)::int FROM invoices)        AS invoices,
+       (SELECT COUNT(*)::int FROM vendors)         AS vendors,
+       (SELECT COUNT(*)::int FROM purchase_orders) AS "purchaseOrders"
      FROM runs WHERE status <> 'running'`,
   ));
 }
 
 /**
+ * Confirm a decision that needed a person. Written as a conditional UPDATE so two
+ * reviewers clicking at once cannot both confirm the same run.
  * @param {Db} db
  * @param {string} userId
  * @param {string} runId
- * @returns {Promise<{ status: string, merchant_id: string } | undefined>}
+ * @returns {Promise<{ status: string, invoice_id: string, matched_po_id: string | null } | undefined>}
  */
 export function confirmRunIfPending(db, userId, runId) {
   return db.one(
     `UPDATE runs SET confirmed_by = $1, confirmed_at = now()
-     WHERE id = $2 AND needs_confirmation AND confirmed_at IS NULL AND override_status IS NULL AND status IN ('APPROVED', 'REJECTED')
-     RETURNING status, merchant_id`,
+     WHERE id = $2 AND needs_confirmation AND confirmed_at IS NULL AND override_status IS NULL
+       AND status IN ('APPROVED', 'HOLD', 'REJECTED')
+     RETURNING status, invoice_id, matched_po_id`,
     [userId, runId],
   );
 }
@@ -144,13 +123,17 @@ export function confirmRunIfPending(db, userId, runId) {
 /**
  * @param {Db} db
  * @param {string} runId
- * @param {'APPROVED' | 'PENDING' | 'REJECTED'} status
+ * @param {import('@ap/rules').Status} status
  * @param {string} reason
  * @param {string} userId
- * @returns {Promise<void>}
+ * @returns {Promise<{ invoice_id: string, matched_po_id: string | null } | undefined>}
  */
-export async function setRunOverride(db, runId, status, reason, userId) {
-  await db.query('UPDATE runs SET override_status = $1, override_reason = $2, overridden_by = $3 WHERE id = $4', [status, reason, userId, runId]);
+export function setRunOverride(db, runId, status, reason, userId) {
+  return db.one(
+    `UPDATE runs SET override_status = $1, override_reason = $2, overridden_by = $3
+     WHERE id = $4 RETURNING invoice_id, matched_po_id`,
+    [status, reason, userId, runId],
+  );
 }
 
 /**
@@ -193,19 +176,39 @@ export async function finishRunStep(db, stepId, status, checks) {
  * @returns {Promise<Array<{ stage: string, seq: number, status: string, checks: Check[], started_at: Date, finished_at: Date | null }>>}
  */
 export function listRunSteps(db, runId) {
-  return db.query('SELECT stage, seq, status, checks, started_at, finished_at FROM run_steps WHERE run_id = $1 ORDER BY seq', [runId]);
+  return db.query(
+    'SELECT stage, seq, status, checks, started_at, finished_at FROM run_steps WHERE run_id = $1 ORDER BY seq',
+    [runId],
+  );
+}
+
+/**
+ * @param {Db} db
+ * @param {string} runId
+ * @param {{ matchedPoId: string | null, basis: MatchResult['basis'] }} match
+ * @returns {Promise<void>}
+ */
+export async function saveRunMatch(db, runId, match) {
+  await db.query('UPDATE runs SET matched_po_id = $1, match_basis = $2 WHERE id = $3', [match.matchedPoId, match.basis, runId]);
 }
 
 /**
  * @param {Db} db
  * @param {string} runId
  * @param {Decision} decision
+ * @param {string} rulesVersion
  * @returns {Promise<void>}
  */
-export async function saveRunDecision(db, runId, decision) {
+export async function saveRunDecision(db, runId, decision, rulesVersion) {
   await db.query(
-    'UPDATE runs SET status = $1, risk = $2, summary = $3, ai_assisted = $4, needs_confirmation = $5, has_fraud_signal = $6, action_items = $7 WHERE id = $8',
-    [decision.status, decision.risk, decision.summary, decision.aiAssisted, decision.needsConfirmation, decision.hasFraudSignal, JSON.stringify(decision.actionItems), runId],
+    `UPDATE runs SET status = $1, risk = $2, summary = $3, ai_assisted = $4, needs_confirmation = $5,
+       has_fraud_signal = $6, quarantined = $7, action_items = $8, counterfactuals = $9, rules_version = $10
+     WHERE id = $11`,
+    [
+      decision.status, decision.risk, decision.summary, decision.aiAssisted, decision.needsConfirmation,
+      decision.hasFraudSignal, decision.quarantined,
+      JSON.stringify(decision.actionItems), JSON.stringify(decision.counterfactuals), rulesVersion, runId,
+    ],
   );
 }
 
@@ -221,6 +224,16 @@ export async function markRunFinished(db, runId) {
 /**
  * @param {Db} db
  * @param {string} runId
+ * @param {string} message
+ * @returns {Promise<void>}
+ */
+export async function markRunErrored(db, runId, message) {
+  await db.query("UPDATE runs SET status = 'error', summary = $1, finished_at = now() WHERE id = $2", [message, runId]);
+}
+
+/**
+ * @param {Db} db
+ * @param {string} runId
  * @param {'extract' | 'judge' | 'draft'} task
  * @param {AiMeta | null} meta
  * @param {string} [error]
@@ -228,8 +241,12 @@ export async function markRunFinished(db, runId) {
  */
 export async function insertAiCall(db, runId, task, meta, error) {
   await db.query(
-    'INSERT INTO ai_calls (id, run_id, task, model, prompt_version, latency_ms, input_tokens, output_tokens, ok, error) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)',
-    [newId(), runId, task, meta?.model ?? null, meta?.promptVersion ?? null, meta?.latencyMs ?? null, meta?.inputTokens ?? null, meta?.outputTokens ?? null, meta !== null, error ?? null],
+    `INSERT INTO ai_calls (id, run_id, task, model, prompt_version, latency_ms, input_tokens, output_tokens, ok, error)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+    [
+      newId(), runId, task, meta?.model ?? null, meta?.promptVersion ?? null, meta?.latencyMs ?? null,
+      meta?.inputTokens ?? null, meta?.outputTokens ?? null, meta !== null, error ?? null,
+    ],
   );
 }
 
@@ -238,5 +255,8 @@ export async function insertAiCall(db, runId, task, meta, error) {
  * @param {string} runId
  */
 export function listAiCalls(db, runId) {
-  return db.query('SELECT task, model, prompt_version, latency_ms, ok, error FROM ai_calls WHERE run_id = $1 ORDER BY created_at', [runId]);
+  return db.query(
+    'SELECT task, model, prompt_version, latency_ms, input_tokens, output_tokens, ok, error FROM ai_calls WHERE run_id = $1 ORDER BY created_at',
+    [runId],
+  );
 }

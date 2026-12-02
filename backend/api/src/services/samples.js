@@ -1,4 +1,8 @@
-// Samples service: loads demo scenarios and safely resolves sample PDF paths (used by controllers/samples.js).
+// Samples service: the demo scenarios and their PDFs.
+//
+// Each scenario is one invoice PDF plus a note about what it is meant to exercise,
+// so the whole process can be demonstrated without anyone having to find a real
+// invoice. Everything in samples/ is synthetic.
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve, sep } from 'node:path';
 import { notFound } from '../http/middleware/error.js';
@@ -11,10 +15,11 @@ import { notFound } from '../http/middleware/error.js';
  * @typedef {Object} Scenario
  * @property {string} key
  * @property {string} title
- * @property {unknown} [expected]
- * @property {Record<string, unknown>} form
- * @property {Record<string, string>} documents
- * @property {{ documents: Record<string, string> } | null} followup
+ * @property {string} what - what this invoice is, in one line
+ * @property {string} why - what it is meant to exercise
+ * @property {string} expected - the decision the rules should reach
+ * @property {boolean} [edgeCase] - one of the designed edge cases, not the happy path
+ * @property {string} file - path to the PDF, relative to samples/
  */
 
 /**
@@ -30,10 +35,16 @@ function loadScenarios(root) {
  * @param {Config} config
  */
 export function listSamples(config) {
-  const root = resolve(config.samplesDir);
-  return config.demoMode
-    ? loadScenarios(root).map((s) => ({ key: s.key, title: s.title, expected: s.expected ?? null, hasFollowup: Boolean(s.followup) }))
-    : [];
+  if (!config.demoMode) return [];
+  return loadScenarios(resolve(config.samplesDir)).map((s) => ({
+    key: s.key,
+    title: s.title,
+    what: s.what,
+    why: s.why,
+    expected: s.expected,
+    edgeCase: Boolean(s.edgeCase),
+    url: `/api/samples/${s.key}/file`,
+  }));
 }
 
 /**
@@ -42,33 +53,27 @@ export function listSamples(config) {
  */
 export function getSample(config, key) {
   if (!config.demoMode) throw notFound();
-  const root = resolve(config.samplesDir);
-  const s = loadScenarios(root).find((x) => x.key === key);
+  const s = loadScenarios(resolve(config.samplesDir)).find((x) => x.key === key);
   if (!s) throw notFound();
-  return {
-    key: s.key,
-    title: s.title,
-    form: s.form,
-    documents: Object.keys(s.documents).map((docType) => ({ docType, url: `/api/samples/${s.key}/documents/${docType}` })),
-    followupDocuments: s.followup ? Object.keys(s.followup.documents).map((docType) => ({ docType, url: `/api/samples/${s.key}/followup/documents/${docType}` })) : [],
-  };
+  return { ...s, url: `/api/samples/${s.key}/file` };
 }
 
 /**
+ * Resolve a scenario's PDF to an absolute path.
+ *
+ * The resolved path is checked to still be inside samples/, so a scenarios.json
+ * entry cannot be used to read a file from anywhere else on the host.
+ *
  * @param {Config} config
  * @param {string} key
- * @param {string} docType
- * @param {boolean} followup
- * @returns {string}
+ * @returns {{ path: string, filename: string }}
  */
-export function getSamplePdfPath(config, key, docType, followup) {
+export function getSamplePdfPath(config, key) {
   if (!config.demoMode) throw notFound();
   const root = resolve(config.samplesDir);
   const s = loadScenarios(root).find((x) => x.key === key);
   if (!s) throw notFound();
-  const relative = followup ? s.followup?.documents[docType] : s.documents[docType];
-  if (!relative) throw notFound();
-  const abs = resolve(root, relative);
-  if (!abs.startsWith(root + sep) || !existsSync(abs)) throw notFound(); // no path traversal outside samples/
-  return abs;
+  const abs = resolve(root, s.file);
+  if (!abs.startsWith(root + sep) || !existsSync(abs)) throw notFound();
+  return { path: abs, filename: s.file.split('/').pop() ?? 'invoice.pdf' };
 }

@@ -4,7 +4,7 @@
  * Plays every sample scenario like a real user: sign up, load the sample, upload its PDFs,
  * wait for the decision, then compare what the reviewer sees with scenarios.json `expected`.
  *
- *   SMOKE_BASE_URL=http://localhost:4000 SEED_REVIEWER_PASSWORD=... npm run smoke -w @onboard/api
+ *   SMOKE_BASE_URL=http://localhost:4000 SEED_REVIEWER_PASSWORD=... npm run smoke -w @ap/api
  */
 import { download, post, send, Session, waitForDecision } from './client.js';
 

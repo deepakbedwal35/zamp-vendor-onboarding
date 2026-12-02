@@ -1,17 +1,21 @@
-// Response view mappers for merchant-safe and reviewer run views (used by services).
-import { maskAccount, maskGstin, maskPan } from '@onboard/rules';
-import { listRunDocumentsForReview, listRunDocumentsSummary } from '../repositories/documents.js';
-import { findMerchantById } from '../repositories/merchants.js';
+// Response shapes for the two audiences: the AP reviewer, who must see everything,
+// and the vendor, who must not.
+//
+// The split is enforced here rather than in the UI. A fraud-signal check is left out
+// of the vendor view entirely — it is not shown as passed or failed — so someone
+// probing the process never learns which check caught them. Candidate PO scores,
+// risk levels and check ids are reviewer-only for the same reason.
+import { formatMinor, POLICY } from '@ap/rules';
 import { findMessageByRunId } from '../repositories/messages.js';
-import { listAiCalls, listRunHistory, listRunSteps } from '../repositories/runs.js';
+import { listAiCalls, listRunSteps, listRunsForInvoice } from '../repositories/runs.js';
+import { listPoDraws } from '../repositories/purchase_orders.js';
+import { STAGE_LABELS } from '../pipeline/runPipeline.js';
 
 /**
- * @typedef {import('@onboard/rules').Check} Check
- * @typedef {import('@onboard/rules').MerchantForm} MerchantForm
+ * @typedef {import('@ap/rules').Check} Check
  * @typedef {import('../types.js').Db} Db
- * @typedef {import('../types.js').MerchantRow} MerchantRow
- * @typedef {import('../types.js').MerchantState} MerchantState
  * @typedef {import('../types.js').RunRow} RunRow
+ * @typedef {import('../types.js').VendorState} VendorState
  */
 
 /**
@@ -27,19 +31,21 @@ import { listAiCalls, listRunHistory, listRunSteps } from '../repositories/runs.
  * @property {Date | null} sent_at
  */
 
-/** @type {Record<MerchantState, string>} */
+/** @type {Record<VendorState, string>} */
 const HEADLINES = {
-  checking: 'Checking your application…',
-  approved: 'Approved: your Payvora account is active.',
-  confirming: 'Almost there: a reviewer is confirming your details.',
-  action_needed: 'Action needed: please fix the items below and resubmit.',
-  under_review: "Under review: we'll message you shortly.",
-  rejected: "We can't approve this application.",
+  checking: 'Checking your invoice…',
+  accepted: 'Accepted: this invoice has gone into our payment process.',
+  confirming: 'Almost there: our team is confirming this invoice.',
+  action_needed: 'Action needed: please fix the items below and resend.',
+  under_review: "Under review: we'll be in touch shortly.",
+  rejected: 'We cannot process this invoice.',
 };
 
 /**
- * @param {RunRow} r
- * @returns {RunRow['status'] | 'APPROVED' | 'PENDING' | 'REJECTED'}
+ * An override replaces the computed status, but never erases it: both are kept and
+ * both are shown to a reviewer.
+ * @param {{ override_status: string | null, status: string }} r
+ * @returns {string}
  */
 export const effectiveStatus = (r) => r.override_status ?? r.status;
 
@@ -50,122 +56,59 @@ export const effectiveStatus = (r) => r.override_status ?? r.status;
 const worstResult = (checks) =>
   checks.some((c) => c.result === 'fail') ? 'fail' : checks.some((c) => c.result === 'warn') ? 'warn' : 'pass';
 
-/**
- * The merchant sees the decision stage as their own state: final outcomes only, never an unconfirmed rejection.
- * @type {Record<MerchantState, 'running' | 'pass' | 'warn' | 'fail'>}
- */
+/** @type {Record<VendorState, 'running' | 'pass' | 'warn' | 'fail'>} */
 const DECISION_STATUS = {
-  checking: 'running', approved: 'pass', confirming: 'warn', action_needed: 'warn', under_review: 'warn', rejected: 'fail',
+  checking: 'running', accepted: 'pass', confirming: 'warn',
+  action_needed: 'warn', under_review: 'warn', rejected: 'fail',
 };
 
 /**
- * What the merchant is allowed to see. Fraud signals and risk levels are never shown (spec §12, decision D6).
+ * What the vendor is allowed to know about their own invoice.
+ *
+ * A rejection that no person has confirmed yet shows as "under review", not as a
+ * rejection: the business should not tell a vendor their invoice is refused on a
+ * decision it has not stood behind.
+ *
  * @param {RunRow} r
  * @param {boolean} messageSent
- * @returns {MerchantState}
+ * @returns {VendorState}
  */
-export function merchantState(r, messageSent) {
+export function vendorState(r, messageSent) {
   if (r.status === 'running') return 'checking';
   if (r.status === 'error') return 'under_review';
   const status = effectiveStatus(r);
   if (status === 'APPROVED') {
     const final = r.override_status === 'APPROVED' || !r.needs_confirmation || r.confirmed_at !== null;
-    return final ? 'approved' : 'confirming';
+    return final ? 'accepted' : 'confirming';
   }
   if (status === 'REJECTED') {
     const final = r.override_status === 'REJECTED' || r.confirmed_at !== null;
     return final ? 'rejected' : 'under_review';
   }
-  // PENDING: an instant checklist only when nothing suspicious was found; otherwise wait for the reviewer's message.
-  if (r.has_fraud_signal || r.override_status === 'PENDING') return messageSent ? 'action_needed' : 'under_review';
+  // HOLD: an immediate checklist only when nothing suspicious was found. Otherwise
+  // the vendor waits for a person's message, so a fraud signal is never telegraphed.
+  if (r.has_fraud_signal || r.quarantined) return messageSent ? 'action_needed' : 'under_review';
   return 'action_needed';
 }
 
 /**
+ * The reviewer's full view of one run: every stage, every check, every piece of
+ * evidence, the candidate POs that were considered, and what the AI was asked.
  * @param {Db} db
- * @param {RunRow} r
- */
-export async function merchantRunView(db, r) {
-  const message = await findMessageByRunId(db, r.id);
-  const sent = message?.status === 'sent';
-  const state = merchantState(r, sent);
-  const showChecklist = state === 'action_needed' && !r.has_fraud_signal && r.override_status === null;
-  const documents = await listRunDocumentsSummary(db, r.id);
-  // Merchants see each stage and every check that did not pass, with its reason, so fixable problems are clear.
-  // Decision D6 still holds: fraud-signal checks are left out of the merchant view entirely (they don't count
-  // as passed or failed), so a fraudster never learns which check caught them. Risk and check ids stay hidden.
-  const steps = await listRunSteps(db, r.id);
-  return {
-    id: r.id,
-    runNumber: r.run_number,
-    state,
-    headline: HEADLINES[state],
-    steps: steps.map((s) => {
-      const visible = s.checks.filter((c) => !c.fraudSignal);
-      // The decision stage's own check names the status and risk, so the merchant gets its outcome from the state instead.
-      const problems = s.stage === 'decision' ? [] : visible.filter((c) => c.result !== 'pass');
-      const status = s.status === 'running' ? 'running' : s.stage === 'decision' ? DECISION_STATUS[state] : worstResult(problems);
-      return {
-        stage: s.stage,
-        status,
-        passed: visible.filter((c) => c.result === 'pass').length,
-        problems: problems.map((c) => ({ label: c.label, result: c.result, reason: c.reason, action: c.merchantAction ?? null })),
-        startedAt: s.started_at,
-        finishedAt: s.finished_at,
-      };
-    }),
-    actionItems: showChecklist ? r.action_items : [],
-    message: sent && message ? { subject: message.subject_sent, body: message.body_sent, sentAt: message.sent_at } : null,
-    canResubmit: state !== 'approved' && state !== 'checking' && state !== 'confirming',
-    form: r.submission_snapshot, // the merchant's own data, for "fix and resubmit"
-    documents: documents.map((d) => ({ id: d.id, docType: d.doc_type, filename: d.filename })),
-    startedAt: r.started_at,
-    finishedAt: r.finished_at,
-  };
-}
-
-/**
- * Sensitive identifiers are masked even for reviewers (spec §18).
- * @param {MerchantForm} f
- * @returns {MerchantForm}
- */
-export function maskForm(f) {
-  return { ...f, pan: maskPan(f.pan), gstin: maskGstin(f.gstin), bankAccountNumber: maskAccount(f.bankAccountNumber) };
-}
-
-/**
- * @param {string} docType
- * @param {{ fields?: Record<string, { value: string | null, confidence: number }> } | null} extracted
- */
-function maskExtracted(docType, extracted) {
-  if (!extracted?.fields) return extracted;
-  const fields = { ...extracted.fields };
-  /**
-   * @param {string} k
-   * @param {(v: string) => string} fn
-   */
-  const m = (k, fn) => {
-    const f = fields[k];
-    if (f?.value) fields[k] = { ...f, value: fn(f.value.replace(/\s+/g, '').toUpperCase()) };
-  };
-  if (docType === 'tax_certificate') m('gstin', maskGstin);
-  if (docType === 'bank_proof') m('account_number', maskAccount);
-  return { ...extracted, fields };
-}
-
-/**
- * @param {Db} db
- * @param {RunRow} r
+ * @param {Record<string, any>} r
  */
 export async function reviewerRunView(db, r) {
-  const merchant = /** @type {MerchantRow} */ (await findMerchantById(db, r.merchant_id));
   const steps = await listRunSteps(db, r.id);
-  const documents = await listRunDocumentsForReview(db, r.id);
   const message = await findMessageByRunId(db, r.id);
-  const history = await listRunHistory(db, r.merchant_id);
   const aiCalls = await listAiCalls(db, r.id);
+  const history = await listRunsForInvoice(db, r.invoice_id);
+  const draws = r.matched_po_id ? await listPoDraws(db, r.matched_po_id) : [];
+  const extracted = r.extracted ?? null;
+  const invoice = extracted?.invoice ?? null;
+
   return {
     id: r.id,
+    invoiceId: r.invoice_id,
     runNumber: r.run_number,
     status: r.status,
     effectiveStatus: effectiveStatus(r),
@@ -174,20 +117,56 @@ export async function reviewerRunView(db, r) {
     aiAssisted: r.ai_assisted,
     needsConfirmation: r.needs_confirmation,
     confirmedAt: r.confirmed_at,
-    override: r.override_status ? { status: r.override_status, reason: r.override_reason } : null,
+    quarantined: r.quarantined,
     hasFraudSignal: r.has_fraud_signal,
+    override: r.override_status ? { status: r.override_status, reason: r.override_reason } : null,
     actionItems: r.action_items,
-    merchant: { id: merchant.id, legalName: merchant.legal_name, tradeName: merchant.trade_name, entityType: merchant.entity_type, state: merchant.state, activatedAt: merchant.activated_at },
-    form: maskForm(r.submission_snapshot),
-    steps: steps.map((s) => ({ stage: s.stage, seq: s.seq, status: s.status, checks: s.checks, startedAt: s.started_at, finishedAt: s.finished_at })),
-    documents: documents.map((d) => ({
-      id: d.id,
-      docType: d.doc_type,
-      filename: d.filename,
-      isScanned: d.is_scanned,
-      hiddenTextFound: d.hidden_text_found,
-      extracted: maskExtracted(d.doc_type, d.extracted),
+    counterfactuals: r.counterfactuals,
+    rulesVersion: r.rules_version,
+    policy: { autoApprove: POLICY.tolerance.autoApprove, review: POLICY.tolerance.review },
+
+    document: {
+      filename: r.filename,
+      isScanned: r.is_scanned,
+      url: `/api/invoices/${r.invoice_id}/file`,
+    },
+    // Every field with the confidence it was read at and where on the page it came
+    // from, so a reviewer can check a number against the PDF without hunting for it.
+    invoice: invoice
+      ? {
+          ...invoice,
+          totalFormatted: formatMinor(invoice.totalMinor, invoice.currency),
+          subtotalFormatted: formatMinor(invoice.subtotalMinor, invoice.currency),
+          taxFormatted: formatMinor(invoice.taxMinor, invoice.currency),
+        }
+      : null,
+    fieldMeta: extracted?.fieldMeta ?? null,
+
+    vendor: r.vendor_name ? { name: r.vendor_name, bankAccountLast4: r.bank_account_last4 } : null,
+    purchaseOrder: r.po_number
+      ? {
+          id: r.matched_po_id,
+          poNumber: r.po_number,
+          basis: r.match_basis,
+          draws: draws.map((d) => ({
+            invoiceId: d.invoice_id,
+            invoiceNumber: d.invoice_number,
+            amountMinor: Number(d.amount_minor),
+            createdAt: d.created_at,
+          })),
+        }
+      : { id: null, poNumber: null, basis: r.match_basis, draws: [] },
+
+    steps: steps.map((s) => ({
+      stage: s.stage,
+      label: STAGE_LABELS[/** @type {keyof typeof STAGE_LABELS} */ (s.stage)] ?? s.stage,
+      seq: s.seq,
+      status: s.status,
+      checks: s.checks,
+      startedAt: s.started_at,
+      finishedAt: s.finished_at,
     })),
+
     message: message
       ? {
           id: message.id,
@@ -199,9 +178,130 @@ export async function reviewerRunView(db, r) {
           sentAt: message.sent_at,
         }
       : null,
-    history: history.map((h) => ({ id: h.id, runNumber: h.run_number, status: h.override_status ?? h.status, startedAt: h.started_at })),
+
+    history: history.map((h) => ({
+      id: h.id,
+      runNumber: h.run_number,
+      status: h.override_status ?? h.status,
+      risk: h.risk,
+      rulesVersion: h.rules_version,
+      startedAt: h.started_at,
+    })),
     aiCalls,
     startedAt: r.started_at,
     finishedAt: r.finished_at,
   };
+}
+
+/**
+ * The vendor's view of their own invoice.
+ * @param {Db} db
+ * @param {Record<string, any>} r
+ */
+export async function vendorRunView(db, r) {
+  const message = await findMessageByRunId(db, r.id);
+  const sent = message?.status === 'sent';
+  const state = vendorState(/** @type {RunRow} */ (r), sent);
+  const showChecklist = state === 'action_needed' && !r.has_fraud_signal && !r.quarantined;
+  const steps = await listRunSteps(db, r.id);
+  const invoice = r.extracted?.invoice ?? null;
+
+  return {
+    id: r.id,
+    invoiceId: r.invoice_id,
+    runNumber: r.run_number,
+    state,
+    headline: HEADLINES[state],
+    invoice: invoice
+      ? {
+          invoiceNumber: invoice.invoiceNumber,
+          invoiceDate: invoice.invoiceDate,
+          currency: invoice.currency,
+          totalFormatted: formatMinor(invoice.totalMinor, invoice.currency),
+          poReference: invoice.poReference,
+        }
+      : null,
+    document: { filename: r.filename },
+    steps: steps.map((s) => {
+      // Fraud-signal checks are dropped before anything is counted, so neither the
+      // pass count nor the problem list can reveal that one exists.
+      const visible = s.checks.filter((c) => !c.fraudSignal);
+      const problems = s.stage === 'decision' ? [] : visible.filter((c) => c.result !== 'pass');
+      const status = s.status === 'running'
+        ? 'running'
+        : s.stage === 'decision'
+          ? DECISION_STATUS[state]
+          : worstResult(problems);
+      return {
+        stage: s.stage,
+        label: STAGE_LABELS[/** @type {keyof typeof STAGE_LABELS} */ (s.stage)] ?? s.stage,
+        status,
+        passed: visible.filter((c) => c.result === 'pass').length,
+        problems: problems.map((c) => ({ label: c.label, result: c.result, reason: c.reason, action: c.action ?? null })),
+        startedAt: s.started_at,
+        finishedAt: s.finished_at,
+      };
+    }),
+    actionItems: showChecklist ? r.action_items : [],
+    message: sent && message ? { subject: message.subject_sent, body: message.body_sent, sentAt: message.sent_at } : null,
+    startedAt: r.started_at,
+    finishedAt: r.finished_at,
+  };
+}
+
+/**
+ * One row of the AP work queue.
+ * @param {Record<string, any>} row
+ */
+export function queueRowView(row) {
+  return {
+    invoiceId: row.invoice_id,
+    runId: row.run_id,
+    runNumber: row.run_number,
+    invoiceNumber: row.invoice_number,
+    invoiceDate: isoDate(row.invoice_date),
+    vendorName: row.vendor_name,
+    poNumber: row.po_number,
+    matchBasis: row.match_basis,
+    currency: row.currency,
+    totalMinor: row.total_minor === null ? null : Number(row.total_minor),
+    totalFormatted: formatMinor(row.total_minor === null ? null : Number(row.total_minor), row.currency),
+    filename: row.filename,
+    isScanned: row.is_scanned,
+    status: row.status === null ? 'running' : effectiveStatus(row),
+    risk: row.risk,
+    summary: row.summary,
+    quarantined: row.quarantined,
+    hasFraudSignal: row.has_fraud_signal,
+    awaitingConfirmation: Boolean(row.needs_confirmation && !row.confirmed_at && !row.override_status),
+    overridden: Boolean(row.override_status),
+    receivedAt: row.created_at,
+  };
+}
+
+/**
+ * The same row, in the vendor-safe shape: no risk, no fraud flag, no PO scoring.
+ * @param {Record<string, any>} row
+ */
+export function vendorInvoiceView(row) {
+  const state = row.status === null || row.status === 'running'
+    ? 'checking'
+    : vendorState(/** @type {RunRow} */ (row), false);
+  return {
+    invoiceId: row.invoice_id,
+    runId: row.run_id,
+    invoiceNumber: row.invoice_number,
+    invoiceDate: isoDate(row.invoice_date),
+    totalFormatted: formatMinor(row.total_minor === null ? null : Number(row.total_minor), row.currency),
+    filename: row.filename,
+    state,
+    headline: HEADLINES[state],
+    receivedAt: row.created_at,
+  };
+}
+
+/** @param {unknown} v @returns {string | null} */
+function isoDate(v) {
+  if (!v) return null;
+  return typeof v === 'string' ? v.slice(0, 10) : /** @type {Date} */ (v).toISOString().slice(0, 10);
 }

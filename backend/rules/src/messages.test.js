@@ -1,52 +1,77 @@
-// Unit tests for verifyMessage() and templateMessage() (run by Vitest).
 import { describe, expect, it } from 'vitest';
-import { templateMessage, verifyMessage } from './messages.js';
+import { decisionLine, templateMessage, verifyMessage } from './messages.js';
 
-const items = [
-  { id: 'x.doc_gstin', text: 'Please confirm the correct GSTIN and upload the matching certificate.' },
-  { id: 'x.extraction_confidence.bank_proof', text: 'Please upload a clearer copy of your bank proof.' },
-];
-const goodBody =
-  'Dear Priya,\n\nThank you for applying to Payvora. To continue, we need two things from you. First, please confirm the correct GSTIN and upload the certificate that matches it. Second, please upload a clearer copy of your bank proof so we can read it.\n\nOnce done, resubmit from your account and we will take it from there.\n\nPayvora Onboarding Team';
+const items = [{ id: 'match.amount', text: 'Please send a corrected invoice.' }];
 
-describe('verifyMessage: code checks every AI-drafted message', () => {
-  it('accepts a message that covers every item and promises nothing', () => {
-    const v = verifyMessage({ subject: 'Next steps', body: goodBody, coveredActionIds: items.map((i) => i.id) }, items, 'PENDING');
-    expect(v).toEqual({ ok: true, problems: [] });
+describe('verifyMessage', () => {
+  const good = {
+    subject: 'A question about invoice INV-2026-0042',
+    body: `Dear Northwind Supplies,\n\nThank you for sending invoice INV-2026-0042. Before we can process it for payment we need to clear up the amount against the purchase order. Please send a corrected invoice. Once we have it the invoice will continue through our normal process.\n\nAccounts Payable`,
+    coveredActionIds: ['match.amount'],
+  };
+
+  it('accepts a draft that covers exactly the real action items', () => {
+    expect(verifyMessage(good, items, 'HOLD').ok).toBe(true);
   });
 
-  it('rejects a draft that skips an action item', () => {
-    const v = verifyMessage({ subject: 'Next steps', body: goodBody, coveredActionIds: ['x.doc_gstin'] }, items, 'PENDING');
+  it('rejects a draft that leaves an action item out', () => {
+    const v = verifyMessage({ ...good, coveredActionIds: [] }, items, 'HOLD');
     expect(v.ok).toBe(false);
-    expect(v.problems[0]).toContain('x.extraction_confidence.bank_proof');
+    expect(v.problems[0]).toContain('does not cover');
   });
 
-  it('rejects a draft that promises approval on a PENDING case (unsafe output)', () => {
-    const body = goodBody.replace('Thank you', 'Your account is approved. Thank you');
-    const v = verifyMessage({ subject: 'Next steps', body, coveredActionIds: items.map((i) => i.id) }, items, 'PENDING');
-    expect(v.problems).toContain('promises approval or activation');
+  it('rejects a draft claiming to cover something that was never a problem', () => {
+    const v = verifyMessage({ ...good, coveredActionIds: ['match.amount', 'dup.near'] }, items, 'HOLD');
+    expect(v.problems.join(' ')).toContain('unknown items');
   });
 
-  it('rejects a draft that leaks a long number', () => {
-    const body = goodBody.replace('your bank proof', 'your bank proof for account 123456789012');
-    const v = verifyMessage({ subject: 'Next steps', body, coveredActionIds: items.map((i) => i.id) }, items, 'PENDING');
-    expect(v.problems).toContain('contains a long number (possible account or ID)');
+  it('rejects a draft that promises payment the decision does not support', () => {
+    const v = verifyMessage({ ...good, body: `${good.body}\n\nPayment has been released.` }, items, 'HOLD');
+    expect(v.problems.join(' ')).toContain('promises payment');
   });
 
-  it('rejects drafts that are too short', () => {
-    const v = verifyMessage({ subject: 'x', body: 'Too short.', coveredActionIds: items.map((i) => i.id) }, items, 'PENDING');
-    expect(v.problems).toContain('body is shorter than 300 characters');
+  it('rejects a draft that restates a long number', () => {
+    const v = verifyMessage({ ...good, body: `${good.body}\n\nAccount 123456789012.` }, items, 'HOLD');
+    expect(v.problems.join(' ')).toContain('long number');
+  });
+
+  it('rejects a draft that is too short to be a real message', () => {
+    const v = verifyMessage({ ...good, body: 'Fix it.' }, items, 'HOLD');
+    expect(v.problems.join(' ')).toContain('shorter than');
   });
 });
 
-describe('templateMessage: the deterministic fallback', () => {
-  it('lists every action item and never promises approval', () => {
-    const t = templateMessage('Priya', 'PENDING', items);
-    for (const i of items) expect(t.body).toContain(i.text);
-    expect(verifyMessage({ ...t, coveredActionIds: items.map((i) => i.id) }, items, 'PENDING').problems).not.toContain('promises approval or activation');
+describe('templateMessage', () => {
+  it('lists the action items for a held invoice', () => {
+    const m = templateMessage({ vendorName: 'Northwind Supplies', invoiceNumber: 'INV-0042', status: 'HOLD', actionItems: items });
+    expect(m.body).toContain('1. Please send a corrected invoice.');
+    expect(m.subject).toContain('INV-0042');
   });
 
-  it('words a rejection differently', () => {
-    expect(templateMessage('Priya', 'REJECTED', items).body).toContain('unable to continue');
+  it('never promises payment on a rejection', () => {
+    const m = templateMessage({ vendorName: 'Northwind', invoiceNumber: null, status: 'REJECTED', actionItems: items });
+    expect(m.body).not.toMatch(/approved|will be paid/i);
+  });
+
+  it('always passes its own verifier', () => {
+    for (const status of /** @type {const} */ (['APPROVED', 'HOLD', 'REJECTED'])) {
+      const m = templateMessage({ vendorName: 'Northwind', invoiceNumber: 'INV-0042', status, actionItems: status === 'APPROVED' ? [] : items });
+      const v = verifyMessage({ ...m, coveredActionIds: status === 'APPROVED' ? [] : ['match.amount'] }, status === 'APPROVED' ? [] : items, status);
+      expect(v.problems).toEqual([]);
+    }
+  });
+});
+
+describe('decisionLine', () => {
+  it('states what was decided in one line', () => {
+    expect(decisionLine({
+      invoiceNumber: 'INV-0042', vendorName: 'Northwind', totalMinor: 23_600_000,
+      currency: 'INR', poNumber: 'PO-2026-0417', status: 'APPROVED',
+    })).toBe('Invoice INV-0042 from Northwind for 236,000.00 INR against PO PO-2026-0417 -> APPROVED');
+  });
+
+  it('says so when no PO was matched', () => {
+    expect(decisionLine({ invoiceNumber: null, vendorName: 'Northwind', totalMinor: null, currency: null, poNumber: null, status: 'HOLD' }))
+      .toContain('with no matched PO');
   });
 });

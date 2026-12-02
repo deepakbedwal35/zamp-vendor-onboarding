@@ -1,146 +1,160 @@
-// Form cleaning and stage-level rule runners for completeness, format, and cross-checks (used by api).
-import { fail, pass } from './check.js';
-import { checkGstinPanMatch, checkGstinStateMatchesAddress, checkPanEntityType } from './cross.js';
+// Stage-level rule runners. Each returns the Checks for one pipeline stage, so the
+// pipeline orchestrates and persists while every rule stays pure and testable.
 import {
-  GSTIN_RE,
-  PAN_RE,
-  checkBankAccountFormat,
-  checkGstinChecksum,
-  checkGstinFormat,
-  checkGstinStateCode,
-  checkIfscFormat,
-  checkPanFormat,
-  checkPinFormat,
-} from './format.js';
+  checkDocumentReadable,
+  checkExtractionConfidence,
+  checkHiddenText,
+  checkPoReferencePresent,
+  checkRequiredFields,
+} from './reading.js';
+import {
+  checkInvoiceDate,
+  checkLineArithmetic,
+  checkLineItemsSum,
+  checkTotalArithmetic,
+  isTaxInclusive,
+} from './integrity.js';
+import { checkBankDetails, checkVendorApproved, checkVendorIdentified, checkVendorName } from './vendors.js';
 import { checkHomoglyphs } from './names.js';
-import { DOC_TYPES } from './types.js';
+import { matchPurchaseOrder } from './matching.js';
+import {
+  checkAmountTolerance,
+  checkCumulativeDraw,
+  checkCurrency,
+  checkPoMatch,
+  checkPoOpen,
+} from './tolerance.js';
+import { runDuplicateChecks } from './duplicates.js';
+import { skipped } from './check.js';
 
 /**
  * @typedef {import('./types.js').Check} Check
- * @typedef {import('./types.js').DocType} DocType
- * @typedef {import('./types.js').MerchantForm} MerchantForm
+ * @typedef {import('./types.js').Extraction} Extraction
+ * @typedef {import('./types.js').Invoice} Invoice
+ * @typedef {import('./types.js').InvoiceHistoryEntry} InvoiceHistoryEntry
+ * @typedef {import('./types.js').MatchResult} MatchResult
+ * @typedef {import('./types.js').NameQuestion} NameQuestion
+ * @typedef {import('./types.js').PurchaseOrder} PurchaseOrder
+ * @typedef {import('./types.js').Vendor} Vendor
  */
 
-/** @type {Array<[keyof MerchantForm, string]>} */
-const REQUIRED_FIELDS = [
-  ['legalName', 'legal name'],
-  ['entityType', 'business type'],
-  ['addressLine', 'address'],
-  ['city', 'city'],
-  ['state', 'state'],
-  ['pinCode', 'PIN code'],
-  ['contactName', 'contact name'],
-  ['contactEmail', 'contact email'],
-  ['gstin', 'GSTIN'],
-  ['pan', 'PAN'],
-  ['bankAccountHolder', 'bank account holder name'],
-  ['bankAccountNumber', 'bank account number'],
-  ['ifsc', 'IFSC'],
-];
-
-/** @type {Record<DocType, string>} */
-const DOC_LABELS = {
-  tax_certificate: 'GST registration certificate',
-  bank_proof: 'bank proof (cancelled cheque or bank letter)',
-};
-
 /**
- * Trim everything; upper-case and remove spaces from the identifiers.
- * @param {MerchantForm} form
- * @returns {MerchantForm}
- */
-export function cleanForm(form) {
-  /** @param {string} v */
-  const id = (v) => v.replace(/\s+/g, '').toUpperCase();
-  return {
-    ...form,
-    legalName: form.legalName.trim(),
-    tradeName: form.tradeName?.trim() || undefined,
-    addressLine: form.addressLine.trim(),
-    city: form.city.trim(),
-    state: form.state.trim(),
-    pinCode: form.pinCode.trim(),
-    contactName: form.contactName.trim(),
-    contactEmail: form.contactEmail.trim(),
-    gstin: id(form.gstin),
-    pan: id(form.pan),
-    bankAccountHolder: form.bankAccountHolder.trim(),
-    bankAccountNumber: form.bankAccountNumber.replace(/\s+/g, ''),
-    ifsc: id(form.ifsc),
-  };
-}
-
-/**
- * Stage 2: every required field and document is present.
- * @param {MerchantForm} form
- * @param {DocType[]} attached
+ * Stage: how the document was read, and whether it is safe to trust.
+ * Runs before anything else, because a quarantined document must not be acted on.
+ * @param {Extraction} extraction
  * @returns {Check[]}
  */
-export function runCompletenessChecks(form, attached) {
-  const missingFields = REQUIRED_FIELDS.filter(([key]) => !String(form[key] ?? '').trim()).map(
-    ([, label]) => label,
-  );
-  const missingDocs = DOC_TYPES.filter((d) => !attached.includes(d));
-  const docList = missingDocs.map((d) => DOC_LABELS[d]);
+export function runReadingChecks(extraction) {
   return [
-    missingFields.length === 0
-      ? pass('complete.fields', 'Required fields', 'All required fields are filled in.')
-      : fail(
-          'complete.fields',
-          'Required fields',
-          'fixable',
-          `Missing: ${missingFields.join(', ')}.`,
-          `Please fill in: ${missingFields.join(', ')}.`,
-          { evidence: { missingFields } },
-        ),
-    missingDocs.length === 0
-      ? pass('complete.documents', 'Required documents', 'Both required documents are attached.')
-      : fail(
-          'complete.documents',
-          'Required documents',
-          'fixable',
-          `Missing: ${docList.join(', ')}.`,
-          `Please upload your ${docList.join(' and ')}.`,
-          { evidence: { missingDocs } },
-        ),
+    checkHiddenText(extraction),
+    checkDocumentReadable(extraction),
+    checkRequiredFields(extraction.invoice),
+    checkPoReferencePresent(extraction.invoice),
+    checkExtractionConfidence(extraction.fieldMeta),
   ];
 }
 
 /**
- * Stage 3: formats and check digits. Checks that depend on a valid format are skipped when it fails.
- * @param {MerchantForm} form
+ * Stage: do the numbers on the invoice agree with each other?
+ * @param {Invoice} invoice
+ * @param {Date} [now]
  * @returns {Check[]}
  */
-export function runFormatChecks(form) {
-  const checks = [checkGstinFormat(form.gstin)];
-  if (GSTIN_RE.test(form.gstin)) {
-    checks.push(checkGstinChecksum(form.gstin), checkGstinStateCode(form.gstin));
-  }
-  checks.push(
-    checkPanFormat(form.pan),
-    checkIfscFormat(form.ifsc),
-    checkBankAccountFormat(form.bankAccountNumber),
-    checkPinFormat(form.pinCode),
-  );
-  return checks;
+export function runIntegrityChecks(invoice, now = new Date()) {
+  const lineSum = checkLineItemsSum(invoice);
+  const inclusive = isTaxInclusive([lineSum]);
+  return [
+    lineSum,
+    checkLineArithmetic(invoice),
+    checkTotalArithmetic(invoice, inclusive),
+    checkInvoiceDate(invoice, now),
+  ];
 }
 
 /**
- * Stage 5 (form-only part): fields that must agree with each other, plus look-alike letters.
- * @param {MerchantForm} form
- * @returns {Check[]}
+ * Stage: is this vendor one we pay, and is the name on the invoice theirs?
+ *
+ * Returns any unsettled name comparison as a question for the AI judge, which the
+ * pipeline asks in the next stage. The homoglyph check runs first and in code,
+ * because a name built from look-alike letters must never reach an AI comparison
+ * that might charitably call it a match.
+ *
+ * @param {Invoice} invoice
+ * @param {import('./vendors.js').VendorResolution} resolution
+ * @returns {{ checks: Check[], questions: NameQuestion[] }}
  */
-export function runFormCrossChecks(form) {
+export function runVendorChecks(invoice, resolution) {
   /** @type {Check[]} */
   const checks = [];
-  const gstinOk = GSTIN_RE.test(form.gstin);
-  const panOk = PAN_RE.test(form.pan);
-  if (gstinOk && panOk) checks.push(checkGstinPanMatch(form.gstin, form.pan));
-  if (gstinOk) checks.push(checkGstinStateMatchesAddress(form.gstin, form.state));
-  if (panOk) checks.push(checkPanEntityType(form.pan, form.entityType));
-  checks.push(
-    checkHomoglyphs('legal name', form.legalName),
-    checkHomoglyphs('bank account holder name', form.bankAccountHolder),
-  );
-  return checks;
+  /** @type {NameQuestion[]} */
+  const questions = [];
+  const vendor = resolution.vendor;
+
+  if (invoice.vendorName) checks.push(checkHomoglyphs('vendor name', invoice.vendorName));
+  // How the vendor was identified is recorded before anything is asked of that
+  // identification, so a match resting on a similar name is visible, not implied.
+  checks.push(checkVendorIdentified(invoice, resolution));
+  checks.push(checkVendorApproved(vendor, invoice));
+
+  if (!vendor) return { checks, questions };
+
+  const name = checkVendorName(invoice, vendor);
+  if (name.check) checks.push(name.check);
+  if (name.question) questions.push(name.question);
+  checks.push(checkBankDetails(invoice, vendor));
+
+  return { checks, questions };
+}
+
+/**
+ * Stage: find the purchase order and compare the invoice against it.
+ *
+ * When no PO can be identified the PO-dependent checks are recorded as explicitly
+ * not run, rather than omitted, so the audit trail shows the gap instead of hiding it.
+ *
+ * @param {Invoice} invoice
+ * @param {PurchaseOrder[]} openPos
+ * @returns {{ checks: Check[], match: MatchResult }}
+ */
+export function runMatchingChecks(invoice, openPos) {
+  const match = matchPurchaseOrder(invoice, openPos);
+  /** @type {Check[]} */
+  const checks = [checkPoMatch(match)];
+
+  if (!match.matched) {
+    checks.push(
+      skipped('match.currency', 'Currency', 'no purchase order was identified to compare the currency against.',
+        'Identify the purchase order first.'),
+      skipped('match.amount', 'Amount against PO', 'no purchase order was identified to compare the amount against.',
+        'Identify the purchase order first.'),
+    );
+    return { checks, match };
+  }
+
+  const po = match.matched;
+  checks.push(checkPoOpen(po), checkCurrency(invoice, po));
+  // An amount comparison across two currencies would be meaningless, so it is only
+  // run once the currencies agree.
+  if (invoice.currency === po.currency) {
+    checks.push(checkAmountTolerance(invoice, po), checkCumulativeDraw(invoice, po));
+  } else {
+    checks.push(
+      skipped('match.amount', 'Amount against PO',
+        `the invoice is in ${invoice.currency ?? 'an unknown currency'} and the PO is in ${po.currency}; comparing the two without an agreed rate would be meaningless.`,
+        'Confirm the exchange rate, then the amount can be compared.'),
+    );
+  }
+  return { checks, match };
+}
+
+/**
+ * Stage: has this invoice been seen before?
+ * @param {Object} input
+ * @param {Invoice} input.invoice
+ * @param {string | null} input.fileSha256
+ * @param {InvoiceHistoryEntry[]} input.history
+ * @returns {Check[]}
+ */
+export function runDuplicateStage(input) {
+  return runDuplicateChecks(input);
 }

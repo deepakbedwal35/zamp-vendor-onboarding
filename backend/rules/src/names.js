@@ -1,73 +1,85 @@
-// Name normalisation, AI judgment-to-check mapping, and homoglyph detection (used by documents.js, runner.js, pipeline).
+// Vendor-name normalisation, AI judgment-to-check mapping, and look-alike letter
+// detection (used by vendors.js, matching.js and the pipeline).
 import { fail, pass, warn } from './check.js';
+import { POLICY } from './policy.js';
 
 /**
  * @typedef {import('./types.js').Check} Check
- * @typedef {import('./types.js').EntityType} EntityType
  * @typedef {import('./types.js').NameJudgment} NameJudgment
- * @typedef {import('./types.js').NameVerdict} NameVerdict
  */
 
-/** @type {Record<string, string>} */
-const EXPANSIONS = {
+/** Common abbreviations expanded so "Pvt Ltd" and "Private Limited" normalise alike. */
+const EXPANSIONS = Object.freeze({
   PVT: 'PRIVATE',
+  PVTE: 'PRIVATE',
   LTD: 'LIMITED',
+  LTDE: 'LIMITED',
   CO: 'COMPANY',
   CORP: 'CORPORATION',
-};
-const LEADING_PREFIXES = ['M S', 'MESSRS', 'MS']; // "M/S" becomes "M S" once punctuation is removed
-const PERSONAL_HONORIFICS = ['SHRI', 'SRI', 'SMT', 'MR', 'MRS', 'MS', 'DR'];
+  INC: 'INCORPORATED',
+  LLP: 'LLP',
+  INTL: 'INTERNATIONAL',
+  ENTP: 'ENTERPRISES',
+  ENT: 'ENTERPRISES',
+  IND: 'INDUSTRIES',
+  MFG: 'MANUFACTURING',
+  TECH: 'TECHNOLOGIES',
+  SVCS: 'SERVICES',
+  SOLN: 'SOLUTIONS',
+});
+
+/** "M/S Northwind" is the same business as "Northwind". */
+const LEADING_PREFIXES = Object.freeze(['M S', 'MESSRS', 'MS']);
 
 /**
- * Deterministic name normalisation (spec §9.4). Never resolves spelling variants: that is the AI's job.
+ * Deterministic name normalisation. Never resolves spelling variants or word order:
+ * that judgment is the AI's, and the rules decide what to do with its answer.
  * @param {string} raw
- * @param {EntityType} [entityType]
  * @returns {string}
  */
-export function normaliseName(raw, entityType) {
+export function normaliseName(raw) {
   let s = raw.normalize('NFKC').toUpperCase().replace(/&/g, ' AND ');
   s = s.replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
   for (const prefix of LEADING_PREFIXES) {
-    if (s.startsWith(prefix + ' ')) {
+    if (s.startsWith(`${prefix} `)) {
       s = s.slice(prefix.length + 1);
       break;
     }
   }
-  let tokens = s
+  return s
     .split(' ')
     .filter(Boolean)
-    .map((t) => EXPANSIONS[t] ?? t);
-  if (entityType === 'sole_proprietor') {
-    while (tokens.length > 1 && PERSONAL_HONORIFICS.includes(tokens[0])) tokens = tokens.slice(1);
-  }
-  return tokens.join(' ');
+    .map((t) => EXPANSIONS[/** @type {keyof typeof EXPANSIONS} */ (t)] ?? t)
+    .join(' ');
 }
 
 /**
- * True when the name equals any candidate after normalisation. Otherwise the comparison is ambiguous.
+ * True when the name equals any candidate after normalisation.
+ * Anything else is ambiguous and goes to the AI judge, not to a guess.
  * @param {string} name
  * @param {Array<string | undefined>} candidates
- * @param {EntityType} [entityType]
  * @returns {boolean}
  */
-export function namesMatch(name, candidates, entityType) {
-  const target = normaliseName(name, entityType);
+export function namesMatch(name, candidates) {
+  const target = normaliseName(name);
   if (!target) return false;
-  return candidates.some(
-    (c) => c !== undefined && c.trim() !== '' && normaliseName(c, entityType) === target,
-  );
+  return candidates.some((c) => c !== undefined && c.trim() !== '' && normaliseName(c) === target);
 }
 
 /**
- * Turn the AI's answer to "are these the same holder?" into a Check (spec §10.2).
- * The rules, not the AI, decide what each verdict means.
+ * Turn the AI's answer to "are these the same vendor?" into a Check.
+ *
+ * The AI never decides anything here. It supplies a verdict and a confidence; this
+ * function — plain code, unit tested — maps that to an outcome, and marks the check
+ * aiDecided so the decision policy knows a human must confirm any approval that
+ * rested on it.
+ *
  * @param {{ id: string, label: string, fraudOnMismatch: boolean, evidence?: Record<string, unknown> }} base
  * @param {NameJudgment} judgment
- * @param {EntityType} entityType
  * @param {number} [threshold]
  * @returns {Check}
  */
-export function nameJudgmentToCheck(base, judgment, entityType, threshold = 0.8) {
+export function nameJudgmentToCheck(base, judgment, threshold = POLICY.aiConfidence.nameVerdict) {
   const { id, label, fraudOnMismatch } = base;
   const evidence = {
     ...base.evidence,
@@ -75,60 +87,28 @@ export function nameJudgmentToCheck(base, judgment, entityType, threshold = 0.8)
     aiConfidence: judgment.confidence,
     aiReasoning: judgment.reasoning,
   };
-  const ownershipAction =
-    'Please upload a bank letter or statement that shows the account is held by your business.';
+  const action = 'Please confirm the business name on the invoice matches your registered vendor name, or send us an updated name on file.';
 
   if (judgment.confidence < threshold || judgment.verdict === 'unsure') {
-    return warn(
-      id,
-      label,
-      `The names differ and the AI was not confident enough (${judgment.confidence.toFixed(2)}) to say whether they are the same holder.`,
-      ownershipAction,
-      { evidence, aiAssisted: true },
-    );
+    return warn(id, label,
+      `The names differ and the AI was not confident enough (${judgment.confidence.toFixed(2)}) to say whether they are the same vendor.`,
+      action, { evidence, aiAssisted: true, aiDecided: true });
   }
-  switch (judgment.verdict) {
-    case 'same_entity':
-      return pass(
-        id,
-        label,
-        `The names are written differently, but the AI judged them to be the same holder: ${judgment.reasoning}`,
-        { evidence, aiAssisted: true },
-      );
-    case 'individual_person':
-      if (entityType === 'sole_proprietor') {
-        return pass(
-          id,
-          label,
-          'The account is held by an individual, which is expected for a sole proprietor.',
-          { evidence, aiAssisted: true },
-        );
-      }
-      return fail(
-        id,
-        label,
-        'fixable',
-        'The account appears to be held by a person, not by the business.',
-        ownershipAction,
-        { evidence, aiAssisted: true, fraudSignal: fraudOnMismatch },
-      );
-    case 'different_entity':
-      return fail(
-        id,
-        label,
-        'fixable',
-        'The names appear to belong to a different business.',
-        ownershipAction,
-        { evidence, aiAssisted: true, fraudSignal: fraudOnMismatch },
-      );
+  if (judgment.verdict === 'same_entity') {
+    return pass(id, label,
+      `The names are written differently, but the AI judged them to be the same vendor: ${judgment.reasoning}`,
+      { evidence, aiAssisted: true, aiDecided: true });
   }
+  return fail(id, label, 'fixable',
+    'The name on the invoice appears to belong to a different business from the vendor on the purchase order.',
+    action, { evidence, aiAssisted: true, aiDecided: true, fraudSignal: fraudOnMismatch });
 }
 
 const SCRIPTS = Object.freeze(['Latin', 'Greek', 'Cyrillic', 'Devanagari', 'Arabic', 'Han']);
-const SCRIPT_RES = SCRIPTS.map((s) => /** @type {const} */ ([s, new RegExp('\\p{Script=' + s + '}', 'u')]));
+const SCRIPT_RES = SCRIPTS.map((s) => /** @type {const} */ ([s, new RegExp(`\\p{Script=${s}}`, 'u')]));
 
 /**
- * Writing systems used by the letters of a string, e.g. "Αcme" (Greek Α) → Greek + Latin.
+ * Writing systems used by the letters of a string, e.g. "Αcme" (Greek Α) -> Greek + Latin.
  * @param {string} text
  * @returns {string[]}
  */
@@ -143,7 +123,8 @@ export function scriptsUsed(text) {
 }
 
 /**
- * Look-alike letters from another alphabet hidden in a name (spec §9.3, P1).
+ * Look-alike letters from another alphabet hidden in a name — a known way to make a
+ * fraudulent vendor name pass a glance, and a string comparison, as the real one.
  * @param {string} fieldLabel
  * @param {string} value
  * @returns {Check}
@@ -154,12 +135,8 @@ export function checkHomoglyphs(fieldLabel, value) {
   const scripts = scriptsUsed(value);
   return scripts.length <= 1
     ? pass(id, label, `The ${fieldLabel} uses a single alphabet.`)
-    : fail(
-        id,
-        label,
-        'fixable',
-        `The ${fieldLabel} mixes letters from different alphabets (${scripts.join(', ')}), a known way to disguise a name.`,
-        `Please retype the ${fieldLabel} using plain English letters.`,
-        { fraudSignal: true, evidence: { scripts } },
-      );
+    : fail(id, label, 'critical',
+        `The ${fieldLabel} mixes letters from different alphabets (${scripts.join(', ')}), a known way to disguise a name as another vendor's.`,
+        `Please resend the invoice with the ${fieldLabel} in plain English letters.`,
+        { fraudSignal: true, evidence: { scripts, value } });
 }

@@ -1,7 +1,7 @@
-// Integration tests for health, 404/JSON error handling, and auth routes (run by Vitest).
+// Integration tests for health, error handling, auth and role enforcement (run by Vitest).
 import request from 'supertest';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { closeTemplate, login, makeTestApp, newMerchant, REVIEWER } from './test/harness.js';
+import { ADMIN, closeTemplate, login, makeTestApp, newVendorUser, REVIEWER } from './test/harness.js';
 
 /** @type {import('./test/harness.js').TestApp} */
 let t;
@@ -31,18 +31,20 @@ describe('basics', () => {
 });
 
 describe('login and roles', () => {
-  it('signs up a merchant, keeps the session, and logs out', async () => {
-    const agent = await newMerchant(t);
-    const me = await agent.get('/api/auth/me').expect(200);
-    expect(me.body.user.role).toBe('merchant');
+  it('signs up a vendor, keeps the session, and logs out', async () => {
+    const agent = await newVendorUser(t);
+    expect((await agent.get('/api/auth/me').expect(200)).body.user.role).toBe('vendor');
     await agent.post('/api/auth/logout').expect(204);
-    await agent.get('/api/auth/me').expect(401);
+    expect((await agent.get('/api/auth/me').expect(200)).body.user).toBeNull();
   });
 
-  it('never lets anyone sign up as a reviewer', async () => {
-    const res = await request(t.app).post('/api/auth/signup').send({ email: 'x@example.com', password: 'longenough', role: 'admin' });
+  it('never lets anyone sign themselves up as staff', async () => {
+    const res = await request(t.app)
+      .post('/api/auth/signup')
+      .send({ email: 'x@example.com', password: 'longenough', role: 'admin' });
     expect(res.status).toBe(201);
-    expect(res.body.user.role).toBe('merchant');
+    // The role in the body is ignored: signup only ever creates a vendor.
+    expect(res.body.user.role).toBe('vendor');
   });
 
   it('refuses a duplicate email', async () => {
@@ -59,12 +61,45 @@ describe('login and roles', () => {
   });
 
   it('checks roles on the server: 401 without login, 403 with the wrong role', async () => {
-    await request(t.app).get('/api/review/runs').expect(401);
-    const merchant = await newMerchant(t);
-    await merchant.get('/api/review/runs').expect(403);
-    await merchant.put('/api/admin/settings').send({ aiEnabled: false }).expect(403);
+    await request(t.app).get('/api/review/queue').expect(401);
+    const vendor = await newVendorUser(t);
+    await vendor.get('/api/review/queue').expect(403);
+    await vendor.put('/api/admin/settings').send({ aiEnabled: false }).expect(403);
+
     const reviewer = await login(t, REVIEWER);
-    await reviewer.get('/api/review/runs').expect(200);
+    await reviewer.get('/api/review/queue').expect(200);
+    // A reviewer may read the registers but not change the AI setting.
+    await reviewer.get('/api/admin/purchase-orders').expect(200);
     await reviewer.put('/api/admin/settings').send({ aiEnabled: false }).expect(403);
+
+    const admin = await login(t, ADMIN);
+    await admin.put('/api/admin/settings').send({ aiEnabled: false }).expect(200);
+  });
+});
+
+describe('the one-click demo login', () => {
+  it('signs in as each seeded role without a password', async () => {
+    for (const role of ['admin', 'reviewer', 'vendor']) {
+      const agent = request.agent(t.app);
+      const res = await agent.post('/api/auth/demo').send({ role }).expect(200);
+      expect(res.body.user.role).toBe(role);
+      expect((await agent.get('/api/auth/me').expect(200)).body.user.role).toBe(role);
+    }
+  });
+
+  it('refuses a role that does not exist', async () => {
+    await request(t.app).post('/api/auth/demo').send({ role: 'superuser' }).expect(400);
+  });
+
+  it('tells the browser which demo logins to offer', async () => {
+    const res = await request(t.app).get('/api/auth/me').expect(200);
+    expect(res.body.demoAccounts.map((/** @type {any} */ a) => a.key).sort()).toEqual(['admin', 'reviewer', 'vendor']);
+  });
+
+  it('is unavailable when demo mode is off', async () => {
+    const { createApp } = await import('./http/app.js');
+    const app = createApp({ config: { ...t.config, demoMode: false }, db: t.db, ai: t.ai, onQueued: () => {} });
+    await request(app).post('/api/auth/demo').send({ role: 'admin' }).expect(404);
+    expect((await request(app).get('/api/auth/me').expect(200)).body.demoAccounts).toEqual([]);
   });
 });

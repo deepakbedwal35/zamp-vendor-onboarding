@@ -10,7 +10,7 @@ import jwt from 'jsonwebtoken';
  * @typedef {import('../../types.js').SessionUser} SessionUser
  */
 
-export const SESSION_COOKIE = 'onboardcheck_session';
+export const SESSION_COOKIE = 'invoicecheck_session';
 
 /**
  * @param {Response} res
