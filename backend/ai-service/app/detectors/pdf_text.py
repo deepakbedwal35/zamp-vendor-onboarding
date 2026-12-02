@@ -11,8 +11,11 @@ import pymupdf
 
 TINY_FONT_PT = 4.0
 NEAR_WHITE = 0xF0  # every RGB channel at or above this counts as white
-MAX_SNIPPETS = 3
-MAX_SNIPPET_CHARS = 200
+MAX_SNIPPETS = 5
+MAX_SNIPPET_CHARS = 300
+#: PyMuPDF render mode 3 is "invisible": drawn but never shown. A legitimate use is
+#: the OCR layer under a scan, so it is only suspicious alongside real visible text.
+RENDER_MODE_INVISIBLE = 3
 
 
 class InvalidPdf(ValueError):
@@ -21,8 +24,11 @@ class InvalidPdf(ValueError):
 
 @dataclass
 class PdfText:
+    #: The visible text, with a "=== page N ===" marker before each page, so the model
+    #: can cite the page a value came from and that citation can be checked.
     visible_text: str
     is_scanned: bool
+    page_count: int = 0
     hidden_reasons: list[str] = field(default_factory=list)
     hidden_snippets: list[str] = field(default_factory=list)
 
@@ -42,6 +48,8 @@ def _hidden_reasons(span: dict, page_rect: pymupdf.Rect) -> list[str]:
     centre = pymupdf.Point((rect.x0 + rect.x1) / 2, (rect.y0 + rect.y1) / 2)
     if not page_rect.contains(centre):
         reasons.append("off_page")
+    if span.get("char_flags", 0) and span.get("render_mode", 0) == RENDER_MODE_INVISIBLE:
+        reasons.append("rendered_invisible")
     return reasons
 
 
@@ -57,8 +65,11 @@ def read_pdf(data: bytes) -> PdfText:
     reasons: set[str] = set()
     snippets: list[str] = []
     any_text = False
+    page_count = 0
     with doc:
-        for page in doc:
+        for page_index, page in enumerate(doc, start=1):
+            page_count = page_index
+            visible_lines.append(f"=== page {page_index} ===")
             for block in page.get_text("dict", flags=flags, clip=pymupdf.INFINITE_RECT())["blocks"]:
                 for line in block.get("lines", []):
                     visible, hidden = [], []
@@ -77,10 +88,25 @@ def read_pdf(data: bytes) -> PdfText:
                     if hidden and len(snippets) < MAX_SNIPPETS:
                         snippets.append("".join(hidden).strip()[:MAX_SNIPPET_CHARS])
 
-    order = ["white_text", "tiny_font", "off_page"]
+    order = ["white_text", "tiny_font", "off_page", "rendered_invisible"]
     return PdfText(
         visible_text="\n".join(visible_lines),
         is_scanned=not any_text,
+        page_count=page_count,
         hidden_reasons=[r for r in order if r in reasons],
         hidden_snippets=snippets,
     )
+
+
+def snippet_is_real(snippet: str | None, source_text: str) -> bool:
+    """Did this snippet actually appear on the page?
+
+    The model is asked to quote the text a value came from. A quote it invented is
+    worse than no quote at all, because it looks like evidence, so every citation is
+    checked against the real text before it is passed on. Whitespace is normalised,
+    since the model may reflow a line.
+    """
+    if not snippet or not snippet.strip():
+        return False
+    normalise = lambda s: " ".join(s.split()).casefold()
+    return normalise(snippet) in normalise(source_text)

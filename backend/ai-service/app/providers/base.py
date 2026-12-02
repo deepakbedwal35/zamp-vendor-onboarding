@@ -7,13 +7,12 @@ from pydantic import BaseModel, ValidationError
 
 from app.prompts import Prompt, load_prompt
 from app.schemas import (
-    EXTRACTION_MODEL,
-    FIELDS_BY_DOC_TYPE,
     DraftRequest,
     DraftResult,
+    InvoiceExtraction,
     Meta,
-    NameMatchRequest,
-    NameMatchResult,
+    VendorNameRequest,
+    VendorNameResult,
 )
 
 MAX_ATTEMPTS = 2  # first try + 1 retry on invalid JSON
@@ -74,31 +73,36 @@ class LiveProvider:
     def _call(self, prompt: Prompt, user: str, schema: type[BaseModel]) -> tuple[BaseModel, Meta]:
         return call_with_retry(self._send, self.model, self.timeout, prompt, user, schema)
 
-    def extract(self, text: str, doc_type: str):
+    def extract(self, text: str) -> tuple[InvoiceExtraction, Meta]:
         prompt = load_prompt("extract")
-        user = prompt.render_user(expected_doc_type=doc_type,
-                                  field_list=", ".join(FIELDS_BY_DOC_TYPE[doc_type]), document_text=text)
-        return self._call(prompt, user, EXTRACTION_MODEL[doc_type])
+        return self._call(prompt, prompt.render_user(document_text=text), InvoiceExtraction)
 
-    def judge(self, req: NameMatchRequest) -> tuple[NameMatchResult, Meta]:
-        prompt = load_prompt("judge_name")
-        user = prompt.render_user(entity_type=req.entity_type, name_a=req.name_a, name_b=req.name_b)
-        return self._call(prompt, user, NameMatchResult)
+    def judge(self, req: VendorNameRequest) -> tuple[VendorNameResult, Meta]:
+        prompt = load_prompt("judge_vendor_name")
+        user = prompt.render_user(
+            name_a=req.name_a,
+            name_b=req.name_b,
+            also_known_as=", ".join(req.also_known_as) or "none on file",
+        )
+        return self._call(prompt, user, VendorNameResult)
 
     def draft(self, req: DraftRequest) -> tuple[DraftResult, Meta]:
         prompt = load_prompt("draft_message")
         lines = "\n".join(f"- [{item.id}] {item.text}" for item in req.action_items)
-        user = prompt.render_user(status=req.status, merchant_first_name=req.merchant_first_name,
-                                  action_items_as_lines=lines)
+        user = prompt.render_user(
+            status=req.status,
+            vendor_name=req.vendor_name,
+            invoice_number=req.invoice_number or "not stated on the invoice",
+            action_items_as_lines=lines,
+        )
         return self._call(prompt, user, DraftResult)
 
 
 class Provider(Protocol):
     name: str
 
-    def extract(self, text: str, doc_type: str):  # -> (TaxCertificateExtraction | BankProofExtraction, Meta)
-        ...
+    def extract(self, text: str) -> tuple[InvoiceExtraction, Meta]: ...
 
-    def judge(self, req: NameMatchRequest) -> tuple[NameMatchResult, Meta]: ...
+    def judge(self, req: VendorNameRequest) -> tuple[VendorNameResult, Meta]: ...
 
     def draft(self, req: DraftRequest) -> tuple[DraftResult, Meta]: ...

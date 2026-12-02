@@ -1,17 +1,36 @@
-"""Request/response schemas (docs/contracts.md §1). extra="forbid" everywhere: unknown keys are rejected."""
+"""Request/response schemas for the AI service.
+
+extra="forbid" everywhere: a model that invents a key is rejected rather than having
+the extra key quietly ignored. Every value the model returns is a *string*; parsing
+amounts, dates and currencies is the rules engine's job, in code, so a malformed value
+becomes "not read" instead of a number nobody checked.
+"""
 
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-DocType = Literal["tax_certificate", "bank_proof"]
-EntityType = Literal["sole_proprietor", "partnership", "company"]
-Verdict = Literal["same_entity", "different_entity", "individual_person", "unsure"]
+Verdict = Literal["same_entity", "different_entity", "unsure"]
+Status = Literal["APPROVED", "HOLD", "REJECTED"]
+HiddenReason = Literal["white_text", "tiny_font", "off_page", "rendered_invisible"]
 
-FIELDS_BY_DOC_TYPE: dict[str, tuple[str, ...]] = {
-    "tax_certificate": ("gstin", "legal_name", "trade_name", "state"),
-    "bank_proof": ("account_holder", "account_number", "ifsc", "bank_name"),
-}
+#: The invoice header fields the model is asked to read. Order is the order they are
+#: listed in the prompt, so a change here changes the prompt and must bump its version.
+INVOICE_FIELDS: tuple[str, ...] = (
+    "invoiceNumber",
+    "invoiceDate",
+    "dueDate",
+    "vendorName",
+    "vendorTaxId",
+    "poReference",
+    "currency",
+    "subtotal",
+    "tax",
+    "total",
+    "bankAccountLast4",
+)
+
+MAX_LINE_ITEMS = 200
 
 
 class Strict(BaseModel):
@@ -26,77 +45,93 @@ class Meta(Strict):
     output_tokens: int
 
 
+class Provenance(Strict):
+    """Where on the document a value was read from, so a reviewer can check it."""
+
+    page: int | None = Field(default=None, ge=1, le=100)
+    snippet: str | None = Field(default=None, max_length=300)
+    source: Literal["text_layer", "ocr", "inferred"] | None = None
+
+
 class FieldValue(Strict):
     value: str | None
     confidence: float = Field(ge=0, le=1)
+    provenance: Provenance | None = None
 
     @model_validator(mode="after")
     def null_means_zero_confidence(self) -> "FieldValue":
+        """A model that returns null with high confidence is contradicting itself."""
         if self.value is None or not self.value.strip():
             self.value, self.confidence = None, 0.0
         return self
 
 
-class TaxCertificateFields(Strict):
-    gstin: FieldValue
-    legal_name: FieldValue
-    trade_name: FieldValue
-    state: FieldValue
+class BoolValue(Strict):
+    value: bool | None
+    confidence: float = Field(ge=0, le=1)
 
 
-class BankProofFields(Strict):
-    account_holder: FieldValue
-    account_number: FieldValue
-    ifsc: FieldValue
-    bank_name: FieldValue
+class LineItemFields(Strict):
+    """One row of the invoice's line-item table. Every field optional: real invoices
+    bundle, omit quantities, and price per lot rather than per unit."""
+
+    description: FieldValue | None = None
+    quantity: FieldValue | None = None
+    unitPrice: FieldValue | None = None
+    amount: FieldValue | None = None
+    taxRate: FieldValue | None = None
+    taxInclusive: BoolValue | None = None
 
 
-class TaxCertificateExtraction(Strict):
-    """What the model must return for a GST certificate."""
+class InvoiceExtraction(Strict):
+    """What the model must return for an invoice."""
 
-    doc_type_detected: Literal["tax_certificate", "bank_proof", "other"]
-    fields: TaxCertificateFields
+    fields: dict[str, FieldValue]
+    line_items: list[LineItemFields] = Field(default_factory=list, max_length=MAX_LINE_ITEMS)
 
+    @model_validator(mode="after")
+    def only_known_fields(self) -> "InvoiceExtraction":
+        """Drop anything the prompt did not ask for, and fill in anything it did.
 
-class BankProofExtraction(Strict):
-    """What the model must return for a bank proof."""
-
-    doc_type_detected: Literal["tax_certificate", "bank_proof", "other"]
-    fields: BankProofFields
-
-
-EXTRACTION_MODEL = {"tax_certificate": TaxCertificateExtraction, "bank_proof": BankProofExtraction}
+        Keeping the key set fixed means the rules downstream can rely on a field
+        being present-and-null rather than having to tell absent from unread.
+        """
+        self.fields = {
+            name: self.fields.get(name) or FieldValue(value=None, confidence=0.0)
+            for name in INVOICE_FIELDS
+        }
+        return self
 
 
 class HiddenText(Strict):
     found: bool
-    reasons: list[Literal["white_text", "tiny_font", "off_page"]]
-    snippets: list[str] = Field(max_length=3)
+    reasons: list[HiddenReason]
+    snippets: list[str] = Field(max_length=5)
 
 
 class ExtractResponse(Strict):
-    doc_type_detected: Literal["tax_certificate", "bank_proof", "other"]
     is_scanned: bool
     hidden_text: HiddenText
     fields: dict[str, FieldValue]
+    line_items: list[LineItemFields]
     meta: Meta
 
 
-class NameMatchRequest(Strict):
+class VendorNameRequest(Strict):
     name_a: str = Field(min_length=1, max_length=200)
     name_b: str = Field(min_length=1, max_length=200)
-    entity_type: EntityType
+    also_known_as: list[str] = Field(default_factory=list, max_length=10)
 
 
-class NameMatchResult(Strict):
-    """What the model must return for a name judgment."""
+class VendorNameResult(Strict):
+    """What the model must return for a vendor-name judgment."""
 
     verdict: Verdict
     confidence: float = Field(ge=0, le=1)
     reasoning: str = Field(min_length=1, max_length=600)
 
 
-class NameMatchResponse(NameMatchResult):
+class VendorNameResponse(VendorNameResult):
     meta: Meta
 
 
@@ -106,13 +141,14 @@ class ActionItem(Strict):
 
 
 class DraftRequest(Strict):
-    merchant_first_name: str = Field(min_length=1, max_length=60)
-    status: Literal["PENDING", "REJECTED", "APPROVED"]
+    vendor_name: str = Field(min_length=1, max_length=200)
+    invoice_number: str | None = Field(default=None, max_length=100)
+    status: Status
     action_items: list[ActionItem] = Field(min_length=1, max_length=20)
 
 
 class DraftResult(Strict):
-    """What the model must return for a message draft."""
+    """What the model must return for a vendor message draft."""
 
     subject: str = Field(min_length=1, max_length=200)
     body: str = Field(min_length=1, max_length=3000)

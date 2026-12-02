@@ -1,4 +1,4 @@
-"""Load the versioned prompt files (extract.md, judge_name.md, draft_message.md).
+"""Load the versioned prompt files (extract.md, judge_vendor_name.md, draft_message.md).
 
 Each file has a `version: N` first line, a ```text block under "## System prompt" and a
 ```text block under "## User message template".
@@ -19,9 +19,20 @@ class Prompt:
     system: str
     user_template: str
 
+    #: Wrapper tags a template may use around untrusted text.
+    WRAPPERS = ("document", "names")
+
     def render_user(self, **values: str) -> str:
-        # Untrusted text must not be able to close the <document> wrapper early.
-        safe = {k: v.replace("</document>", "</ document>") for k, v in values.items()}
+        """Fill the template, after neutering any attempt to close the wrapper early.
+
+        Untrusted text that contains "</document>" would otherwise escape its own
+        wrapper and the rest of it would read to the model as instructions.
+        """
+        safe = {}
+        for key, value in values.items():
+            for tag in self.WRAPPERS:
+                value = value.replace(f"</{tag}>", f"</ {tag}>")
+            safe[key] = value
         return self.user_template.format(**safe)
 
 

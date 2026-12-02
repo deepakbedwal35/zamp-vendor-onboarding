@@ -28,7 +28,7 @@ def chain(groq_replies, gemini_replies):
 
 def post_judge(client, provider):
     app.dependency_overrides[get_provider] = lambda: provider
-    return client.post("/judge/name-match", headers=TOKEN, json=REQ.model_dump())
+    return client.post("/judge/vendor-name", headers=TOKEN, json=REQ.model_dump())
 
 
 def test_rate_limit_falls_back_to_gemini(client, caplog):

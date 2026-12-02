@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 import pytest
@@ -9,9 +10,12 @@ from app.main import app
 SAMPLES = Path(__file__).resolve().parents[3] / "samples"
 TOKEN = {"X-Internal-Token": "test-token"}
 
+SCENARIOS = {s["key"]: s for s in json.loads((SAMPLES / "scenarios.json").read_text())}
 
-def sample_pdf(key: str, doc: str) -> bytes:
-    return (SAMPLES / "pdfs" / key / f"{doc}.pdf").read_bytes()
+
+def sample_pdf(key: str) -> bytes:
+    """One of the generated synthetic invoices, read as real bytes."""
+    return (SAMPLES / "pdfs" / f"{key}.pdf").read_bytes()
 
 
 @pytest.fixture

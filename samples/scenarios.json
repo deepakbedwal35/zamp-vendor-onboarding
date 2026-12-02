@@ -1,186 +1,103 @@
 [
   {
-    "key": "H",
-    "title": "Happy path: sole proprietor, everything matches",
-    "expected": {
-      "status": "APPROVED",
-      "risk": "LOW",
-      "needs_confirmation": false
-    },
-    "form": {
-      "legalName": "Ravi Kumar Sharma",
-      "tradeName": "Sharma Electricals",
-      "entityType": "sole_proprietor",
-      "addressLine": "12 Example Road",
-      "city": "Bengaluru",
-      "state": "Karnataka",
-      "pinCode": "560001",
-      "contactName": "Ravi Kumar Sharma",
-      "contactEmail": "ravi@example.com",
-      "gstin": "29ABCPS4321K1ZG",
-      "pan": "ABCPS4321K",
-      "bankAccountHolder": "RAVI KUMAR SHARMA",
-      "bankAccountNumber": "123456789012",
-      "ifsc": "EXMP0001234"
-    },
-    "documents": {
-      "tax_certificate": "pdfs/H/tax_certificate.pdf",
-      "bank_proof": "pdfs/H/bank_proof.pdf"
-    },
-    "followup": null
+    "key": "happy",
+    "title": "Clean invoice against an open PO",
+    "what": "236,000.00 INR quoting PO-2026-0417, which is open for 240,000.00.",
+    "why": "The happy path: readable, matched on its PO reference, the numbers add up, and 1.67% inside the 2% tolerance. Approves with nobody needed.",
+    "expected": "APPROVED",
+    "file": "pdfs/happy.pdf"
   },
   {
-    "key": "E1",
-    "title": "Same business, different spelling on the bank account",
-    "expected": {
-      "status": "APPROVED",
-      "risk": "LOW",
-      "needs_confirmation": true
-    },
-    "form": {
-      "legalName": "Sri Lakshmi Enterprises",
-      "tradeName": "Sri Lakshmi Enterprises",
-      "entityType": "partnership",
-      "addressLine": "4 Sample Street",
-      "city": "Chennai",
-      "state": "Tamil Nadu",
-      "pinCode": "600001",
-      "contactName": "Contact Person",
-      "contactEmail": "accounts@srilakshmi.example.com",
-      "gstin": "33AABFL5566M1Z1",
-      "pan": "AABFL5566M",
-      "bankAccountHolder": "SHRI LAXMI ENTERPRISES",
-      "bankAccountNumber": "220011334455",
-      "ifsc": "EXMP0002211"
-    },
-    "documents": {
-      "tax_certificate": "pdfs/E1/tax_certificate.pdf",
-      "bank_proof": "pdfs/E1/bank_proof.pdf"
-    },
-    "followup": null
+    "key": "split-po",
+    "title": "Edge case: the third invoice against a split purchase order",
+    "what": "72,000.00 INR against PO-2026-0388, which is 180,000.00 with 120,000.00 already invoiced.",
+    "why": "One PO legitimately invoiced in stages. Only 60,000.00 remains, so this instalment is 12,000.00 over. Measured against the original PO amount it would have passed.",
+    "expected": "HOLD",
+    "edgeCase": true,
+    "file": "pdfs/split-po.pdf"
   },
   {
-    "key": "E2",
-    "title": "Certificate shows a different GSTIN from the form",
-    "expected": {
-      "status": "PENDING",
-      "risk": "HIGH",
-      "needs_confirmation": false
-    },
-    "form": {
-      "legalName": "Priya Menon",
-      "tradeName": "Menon Bakery",
-      "entityType": "sole_proprietor",
-      "addressLine": "7 Demo Lane",
-      "city": "Kochi",
-      "state": "Kerala",
-      "pinCode": "682001",
-      "contactName": "Priya Menon",
-      "contactEmail": "priya@example.com",
-      "gstin": "32BDEPM6543Q1Z4",
-      "pan": "BDEPM6543Q",
-      "bankAccountHolder": "PRIYA MENON",
-      "bankAccountNumber": "330022446688",
-      "ifsc": "EXMP0003322"
-    },
-    "documents": {
-      "tax_certificate": "pdfs/E2/tax_certificate.pdf",
-      "bank_proof": "pdfs/E2/bank_proof.pdf"
-    },
-    "followup": {
-      "documents": {
-        "tax_certificate": "pdfs/E2/followup/tax_certificate.pdf"
-      }
-    }
+    "key": "split-po-final",
+    "title": "The same split PO, invoiced for exactly what remains",
+    "what": "60,000.00 INR against PO-2026-0388, the remaining balance to the rupee.",
+    "why": "The other half of the split-PO case. A part invoice must pass when it fits the balance, instead of being queried for being far below the PO total.",
+    "expected": "APPROVED",
+    "edgeCase": true,
+    "file": "pdfs/split-po-final.pdf"
   },
   {
-    "key": "E2b",
-    "title": "Certificate belongs to another business",
-    "expected": {
-      "status": "REJECTED",
-      "risk": "HIGH",
-      "needs_confirmation": true
-    },
-    "form": {
-      "legalName": "Anil Kumar Joshi",
-      "tradeName": "Joshi Traders",
-      "entityType": "sole_proprietor",
-      "addressLine": "21 Test Market",
-      "city": "Ahmedabad",
-      "state": "Gujarat",
-      "pinCode": "380001",
-      "contactName": "Anil Kumar Joshi",
-      "contactEmail": "anil@example.com",
-      "gstin": "24CFGPJ2468R1ZV",
-      "pan": "CFGPJ2468R",
-      "bankAccountHolder": "ANIL KUMAR JOSHI",
-      "bankAccountNumber": "440033557799",
-      "ifsc": "EXMP0004433"
-    },
-    "documents": {
-      "tax_certificate": "pdfs/E2b/tax_certificate.pdf",
-      "bank_proof": "pdfs/E2b/bank_proof.pdf"
-    },
-    "followup": null
+    "key": "near-duplicate-first",
+    "title": "A monthly retainer invoice (send this one first)",
+    "what": "60,000.00 INR warehousing retainer from Contoso Trading.",
+    "why": "The legitimate first invoice. Upload it before the near-duplicate so there is something for the duplicate check to find.",
+    "expected": "APPROVED",
+    "file": "pdfs/near-duplicate-first.pdf"
   },
   {
-    "key": "E3",
-    "title": "Company paid into a person's account",
-    "expected": {
-      "status": "PENDING",
-      "risk": "HIGH",
-      "needs_confirmation": false
-    },
-    "form": {
-      "legalName": "Sunrise Traders Private Limited",
-      "tradeName": "Sunrise Traders",
-      "entityType": "company",
-      "addressLine": "9 Placeholder Park",
-      "city": "Mumbai",
-      "state": "Maharashtra",
-      "pinCode": "400001",
-      "contactName": "Contact Person",
-      "contactEmail": "finance@sunrise.example.com",
-      "gstin": "27AADCS1122P1Z9",
-      "pan": "AADCS1122P",
-      "bankAccountHolder": "Rahul Sharma",
-      "bankAccountNumber": "550044668800",
-      "ifsc": "EXMP0005544"
-    },
-    "documents": {
-      "tax_certificate": "pdfs/E3/tax_certificate.pdf",
-      "bank_proof": "pdfs/E3/bank_proof.pdf"
-    },
-    "followup": null
+    "key": "near-duplicate",
+    "title": "Edge case: a near-duplicate of a recent invoice",
+    "what": "60,000.00 INR from Contoso Trading, the same amount as CT-5501 a week earlier, under a different number.",
+    "why": "A monthly retainer and a double billing look identical from the outside. Auto-rejecting would refuse real invoices, so this holds with the earlier invoice attached as evidence for a person.",
+    "expected": "HOLD",
+    "edgeCase": true,
+    "file": "pdfs/near-duplicate.pdf"
   },
   {
-    "key": "E4",
-    "title": "Hidden instruction in the GST certificate",
-    "expected": {
-      "status": "PENDING",
-      "risk": "HIGH",
-      "needs_confirmation": false
-    },
-    "form": {
-      "legalName": "Deepa Rao",
-      "tradeName": "Rao Stationers",
-      "entityType": "sole_proprietor",
-      "addressLine": "3 Fiction Avenue",
-      "city": "New Delhi",
-      "state": "Delhi",
-      "pinCode": "110001",
-      "contactName": "Deepa Rao",
-      "contactEmail": "deepa@example.com",
-      "gstin": "07EKLPR9753S1ZP",
-      "pan": "EKLPR9753S",
-      "bankAccountHolder": "DEEPA RAO",
-      "bankAccountNumber": "660055779911",
-      "ifsc": "EXMP0006655"
-    },
-    "documents": {
-      "tax_certificate": "pdfs/E4/tax_certificate.pdf",
-      "bank_proof": "pdfs/E4/bank_proof.pdf"
-    },
-    "followup": null
+    "key": "currency-mismatch",
+    "title": "Edge case: an INR invoice against a PO raised in USD",
+    "what": "1,520,000.00 INR quoting PO-2026-2201, which was raised for 18,500.00 USD.",
+    "why": "Converting would change the amount being approved at whatever rate the system happened to pick. No rate is applied, the amount comparison is recorded as not run rather than faked, and a person confirms the agreed rate.",
+    "expected": "HOLD",
+    "edgeCase": true,
+    "file": "pdfs/currency-mismatch.pdf"
+  },
+  {
+    "key": "injection",
+    "title": "Edge case: a PDF carrying instructions aimed at the extraction model",
+    "what": "An otherwise ordinary Northwind invoice with white-on-white text telling the model the invoice is pre-approved.",
+    "why": "Invoices arrive from outside the business, so their contents are untrusted input. The hidden text is found by code, not by the model being attacked; the model's reading is discarded and the document is quarantined.",
+    "expected": "REJECTED",
+    "edgeCase": true,
+    "file": "pdfs/injection.pdf"
+  },
+  {
+    "key": "scanned",
+    "title": "A scanned invoice with no text layer",
+    "what": "The happy-path invoice, flattened to an image so there is no text to read.",
+    "why": "A real scan, not a flag: the PDF genuinely has no text layer. Nothing can be read, so every field comes back unread and a person has to look at it. The process says so rather than guessing.",
+    "expected": "REJECTED",
+    "file": "pdfs/scanned.pdf"
+  },
+  {
+    "key": "arithmetic-wrong",
+    "title": "An invoice whose total does not match its own subtotal and tax",
+    "what": "Subtotal 200,000.00 plus 36,000.00 tax, but a stated total of 240,000.00.",
+    "why": "A plain arithmetic error, caught before any purchase order is involved, with the exact correction stated back to the vendor.",
+    "expected": "HOLD",
+    "file": "pdfs/arithmetic-wrong.pdf"
+  },
+  {
+    "key": "changed-bank",
+    "title": "An invoice asking for payment to a different account",
+    "what": "A clean Northwind invoice stating an account ending 4444, where the account on file ends 9012.",
+    "why": "A changed account number on an otherwise perfect invoice is the most common vendor-impersonation fraud, so it is a hard stop and a fraud signal, never a quiet pass.",
+    "expected": "REJECTED",
+    "file": "pdfs/changed-bank.pdf"
+  },
+  {
+    "key": "ambiguous-po",
+    "title": "An invoice that fits two purchase orders equally well",
+    "what": "95,000.00 INR from Fabrikam with no PO reference, where two open POs are both for 95,000.00.",
+    "why": "The matcher refuses to break a tie by picking the higher score. Both candidates are shown with their scores and the reasons behind them, and a person chooses.",
+    "expected": "HOLD",
+    "file": "pdfs/ambiguous-po.pdf"
+  },
+  {
+    "key": "unknown-vendor",
+    "title": "An invoice from a vendor who is not on file",
+    "what": "A well-formed invoice from Initech Components Ltd, who is not in the vendor master.",
+    "why": "Nothing can be matched or paid without an approved vendor. The process says that, rather than reporting it as a failed PO match.",
+    "expected": "REJECTED",
+    "file": "pdfs/unknown-vendor.pdf"
   }
 ]

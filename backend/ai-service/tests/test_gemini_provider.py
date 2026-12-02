@@ -9,10 +9,14 @@ from app.prompts import load_prompt
 from app.config import Settings
 from app.providers.base import AIUnavailable
 from app.providers.gemini_provider import GeminiProvider
-from app.schemas import NameMatchRequest
+from app.schemas import VendorNameRequest
 
-GOOD_JUDGE = '{"verdict": "same_entity", "confidence": 0.9, "reasoning": "Spelling variants."}'
-REQ = NameMatchRequest(name_a="Sri Lakshmi Enterprises", name_b="SHRI LAXMI ENTERPRISES", entity_type="partnership")
+GOOD_JUDGE = '{"verdict": "same_entity", "confidence": 0.9, "reasoning": "Pvt Ltd abbreviates Private Limited."}'
+REQ = VendorNameRequest(
+    name_a="Northwind Supplies Pvt Ltd",
+    name_b="Northwind Supplies Private Limited",
+    also_known_as=["Northwind Supplies"],
+)
 
 
 class FakeGemini:
@@ -45,8 +49,8 @@ def test_valid_reply_uses_temperature_0_json_and_reports_gemini_model():
     assert call["config"].response_mime_type == "application/json"
     assert "UNTRUSTED" in call["config"].system_instruction
     assert 0 < call["config"].http_options.timeout <= 20_000
-    assert "<document>" in call["contents"]
-    assert (meta.model, meta.prompt_version, meta.input_tokens, meta.output_tokens) == ("gemini-3.5-flash-lite", load_prompt("judge_name").version, 50, 10)
+    assert "<names>" in call["contents"]
+    assert (meta.model, meta.prompt_version, meta.input_tokens, meta.output_tokens) == ("gemini-3.5-flash-lite", load_prompt("judge_vendor_name").version, 50, 10)
 
 
 def test_invalid_json_then_valid_succeeds_after_one_retry():
