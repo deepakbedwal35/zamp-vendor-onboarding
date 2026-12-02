@@ -12,11 +12,15 @@ from app.main import app
 from app.providers import get_provider
 from app.providers.base import AIUnavailable
 from app.providers.groq_provider import GroqProvider
-from app.schemas import DraftRequest, NameMatchRequest
+from app.schemas import DraftRequest, VendorNameRequest
 from tests.conftest import TOKEN
 
-GOOD_JUDGE = '{"verdict": "same_entity", "confidence": 0.9, "reasoning": "Spelling variants."}'
-REQ = NameMatchRequest(name_a="Sri Lakshmi Enterprises", name_b="SHRI LAXMI ENTERPRISES", entity_type="partnership")
+GOOD_JUDGE = '{"verdict": "same_entity", "confidence": 0.9, "reasoning": "Pvt Ltd abbreviates Private Limited."}'
+REQ = VendorNameRequest(
+    name_a="Northwind Supplies Pvt Ltd",
+    name_b="Northwind Supplies Private Limited",
+    also_known_as=["Northwind Supplies"],
+)
 
 
 class FakeClient:
@@ -51,8 +55,8 @@ def test_valid_reply_uses_temperature_0_json_and_prompt_version():
     assert call["response_format"] == {"type": "json_object"}
     assert call["model"] == "openai/gpt-oss-120b"
     assert 0 < call["timeout"] <= 20
-    assert "<document>" in call["messages"][1]["content"]
-    assert meta.prompt_version == load_prompt("judge_name").version and meta.input_tokens == 100 and meta.output_tokens == 20
+    assert "<names>" in call["messages"][1]["content"]
+    assert meta.prompt_version == load_prompt("judge_vendor_name").version and meta.input_tokens == 100 and meta.output_tokens == 20
 
 
 def test_invalid_json_is_retried_once():
@@ -82,29 +86,40 @@ def test_timeout_raises_ai_unavailable():
         p.judge(REQ)
 
 
-def test_extract_prompt_contains_only_document_text_and_field_list():
-    reply = ('{"doc_type_detected": "bank_proof", "fields": {"account_holder": {"value": "A", "confidence": 0.9},'
-             ' "account_number": {"value": null, "confidence": 0}, "ifsc": {"value": null, "confidence": 0},'
-             ' "bank_name": {"value": null, "confidence": 0}}}')
+def test_the_extract_prompt_carries_the_document_text_and_nothing_else():
+    """The model is sent the invoice and no business context.
+
+    It is never told what the purchase order says, which vendors are approved, or
+    what the tolerance is, so it cannot be talked into approving anything: it has
+    nothing to approve against.
+    """
+    reply = '{"fields": {"total": {"value": "100.00", "confidence": 0.9}}, "line_items": []}'
     p = provider(reply)
-    result, _ = p.extract("Account Holder: A", "bank_proof")
-    assert result.fields.account_holder.value == "A"
+    result, _ = p.extract("Total: 100.00")
+    assert result.fields["total"].value == "100.00"
+
     user = p.client.calls[0]["messages"][1]["content"]
-    assert "account_holder, account_number, ifsc, bank_name" in user
-    assert "<document>\nAccount Holder: A\n</document>" in user
+    assert "<document>\nTotal: 100.00\n</document>" in user
+    for leaked in ("PO-", "purchase order balance", "tolerance", "approved vendor"):
+        assert leaked not in user
 
 
 def test_draft_prompt_lists_action_items():
     reply = '{"subject": "S", "body": "B", "covered_action_ids": ["a"]}'
     p = provider(reply)
-    p.draft(DraftRequest(merchant_first_name="Priya", status="PENDING", action_items=[{"id": "a", "text": "Fix it"}]))
+    p.draft(DraftRequest(
+        vendor_name="Northwind Supplies",
+        invoice_number="INV-2026-0042",
+        status="HOLD",
+        action_items=[{"id": "a", "text": "Fix it"}],
+    ))
     assert "- [a] Fix it" in p.client.calls[0]["messages"][1]["content"]
 
 
 def test_route_returns_502_ai_unavailable_when_model_fails(client):
     failing = GroqProvider(Settings(_env_file=None, ai_provider="groq"), client=FakeClient("bad", "bad"))
     app.dependency_overrides[get_provider] = lambda: failing
-    res = client.post("/judge/name-match", headers=TOKEN, json=REQ.model_dump())
+    res = client.post("/judge/vendor-name", headers=TOKEN, json=REQ.model_dump())
     assert res.status_code == 502
     assert res.json()["error"]["code"] == "ai_unavailable"
 
@@ -112,5 +127,5 @@ def test_route_returns_502_ai_unavailable_when_model_fails(client):
 def test_groq_mode_without_key_returns_502(client):
     app.dependency_overrides[get_settings] = lambda: Settings(
         _env_file=None, ai_provider="groq", groq_api_key="", ai_internal_token="test-token")
-    res = client.post("/judge/name-match", headers=TOKEN, json=REQ.model_dump())
+    res = client.post("/judge/vendor-name", headers=TOKEN, json=REQ.model_dump())
     assert res.status_code == 502

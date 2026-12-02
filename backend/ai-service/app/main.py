@@ -1,30 +1,29 @@
-from typing import Literal
-
-from fastapi import Depends, FastAPI, File, Form, Request, UploadFile
+from fastapi import Depends, FastAPI, File, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.config import Settings, get_settings
-from app.detectors.pdf_text import InvalidPdf, read_pdf
+from app.detectors.pdf_text import InvalidPdf, read_pdf, snippet_is_real
 from app.providers import AIUnavailable, Provider, fallback_name, get_provider
 from app.schemas import (
-    FIELDS_BY_DOC_TYPE,
+    INVOICE_FIELDS,
     DraftRequest,
     DraftResponse,
     ExtractResponse,
     FieldValue,
     HiddenText,
+    InvoiceExtraction,
     Meta,
-    NameMatchRequest,
-    NameMatchResponse,
+    VendorNameRequest,
+    VendorNameResponse,
 )
 from app.security import require_internal_token
 
-MAX_UPLOAD_BYTES = 5 * 1024 * 1024
+MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 
-app = FastAPI(title="OnboardCheck AI service", version="0.1.0")
+app = FastAPI(title="InvoiceCheck AI service", version="1.0.0")
 protected = [Depends(require_internal_token)]
 
 
@@ -74,15 +73,32 @@ def ping() -> dict:
     return {"ok": True}
 
 
+def _verify_citations(result: InvoiceExtraction, source_text: str) -> InvoiceExtraction:
+    """Drop any provenance snippet the model did not actually copy from the document.
+
+    The model is asked to quote the line a value came from so a reviewer can check it.
+    A quote it invented looks exactly like evidence while being worth less than none,
+    so each one is checked against the real text here, in code. The value itself is
+    kept — a good reading with a bad citation is still a reading — but its confidence
+    is capped, because a model that fabricated the quote may have fabricated the value.
+    """
+    for field in result.fields.values():
+        if field.provenance is None or field.value is None:
+            continue
+        if not snippet_is_real(field.provenance.snippet, source_text):
+            field.provenance.snippet = None
+            field.confidence = min(field.confidence, 0.5)
+    return result
+
+
 @app.post("/extract", dependencies=protected, response_model=ExtractResponse)
 async def extract(
     file: UploadFile = File(...),
-    expected_doc_type: Literal["tax_certificate", "bank_proof"] = Form(...),
     provider: Provider = Depends(get_provider),
 ) -> ExtractResponse:
     data = await file.read(MAX_UPLOAD_BYTES + 1)
     if len(data) > MAX_UPLOAD_BYTES:
-        raise ApiError(413, "file_too_large", "The file is larger than 5 MB.")
+        raise ApiError(413, "file_too_large", "The file is larger than 10 MB.")
     if not data.startswith(b"%PDF"):
         raise ApiError(422, "invalid_input", "The file is not a PDF.")
     try:
@@ -90,29 +106,40 @@ async def extract(
     except InvalidPdf as exc:
         raise ApiError(422, "invalid_input", str(exc)) from exc
 
-    hidden = HiddenText(found=bool(pdf.hidden_reasons), reasons=pdf.hidden_reasons, snippets=pdf.hidden_snippets)
-    if pdf.is_scanned:
-        # P0: no text to read, so no model call. Every field is null; the API's confidence check sends it to review.
-        nulls = {f: FieldValue(value=None, confidence=0) for f in FIELDS_BY_DOC_TYPE[expected_doc_type]}
-        meta = Meta(model="none", prompt_version=0, latency_ms=0, input_tokens=0, output_tokens=0)
-        return ExtractResponse(doc_type_detected=expected_doc_type, is_scanned=True, hidden_text=hidden,
-                               fields=nulls, meta=meta)
+    hidden = HiddenText(
+        found=bool(pdf.hidden_reasons),
+        reasons=pdf.hidden_reasons,
+        snippets=pdf.hidden_snippets,
+    )
 
-    # The model only ever sees the visible text, never the hidden spans or the form values.
-    result, meta = await run_in_threadpool(provider.extract, pdf.visible_text, expected_doc_type)
+    if pdf.is_scanned:
+        # No text layer, so there is nothing for a text model to read. Rather than
+        # send an image to a model that cannot see it, every field comes back unread
+        # and the rules record the document as a scan needing a person. Real OCR
+        # would be wired in here; this is the honest placeholder, not a pretence.
+        nulls = {name: FieldValue(value=None, confidence=0) for name in INVOICE_FIELDS}
+        meta = Meta(model="none", prompt_version=0, latency_ms=0, input_tokens=0, output_tokens=0)
+        return ExtractResponse(
+            is_scanned=True, hidden_text=hidden, fields=nulls, line_items=[], meta=meta,
+        )
+
+    # The model is given the visible text only: the hidden spans have already been
+    # stripped by code, so the text aimed at the model never reaches it.
+    result, meta = await run_in_threadpool(provider.extract, pdf.visible_text)
+    result = _verify_citations(result, pdf.visible_text)
     return ExtractResponse(
-        doc_type_detected=result.doc_type_detected,
         is_scanned=False,
         hidden_text=hidden,
-        fields=dict(result.fields),
+        fields=result.fields,
+        line_items=result.line_items,
         meta=meta,
     )
 
 
-@app.post("/judge/name-match", dependencies=protected, response_model=NameMatchResponse)
-def judge_name_match(req: NameMatchRequest, provider: Provider = Depends(get_provider)) -> NameMatchResponse:
+@app.post("/judge/vendor-name", dependencies=protected, response_model=VendorNameResponse)
+def judge_vendor_name(req: VendorNameRequest, provider: Provider = Depends(get_provider)) -> VendorNameResponse:
     result, meta = provider.judge(req)
-    return NameMatchResponse(**result.model_dump(), meta=meta)
+    return VendorNameResponse(**result.model_dump(), meta=meta)
 
 
 @app.post("/draft-message", dependencies=protected, response_model=DraftResponse)

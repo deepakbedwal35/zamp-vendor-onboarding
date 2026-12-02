@@ -36,8 +36,8 @@ class FallbackProvider:
             except AIUnavailable as exc2:
                 raise AIUnavailable("Both AI providers failed", exc2.reason) from exc2
 
-    def extract(self, text, doc_type):
-        return self._run("extract", text, doc_type)
+    def extract(self, text):
+        return self._run("extract", text)
 
     def judge(self, req):
         return self._run("judge", req)
