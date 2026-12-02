@@ -1,13 +1,13 @@
-// Review API client: queue, stats, merchant history, run confirmation, overrides, and messaging (used by Review pages).
+// Review API client: the AP queue, the dashboard numbers, one run, and the actions a
+// reviewer can take on it.
 import { api } from './client.js';
 
 /**
- * @typedef {import('../utils/types.js').QueueRun} QueueRun
+ * @typedef {import('../utils/types.js').QueueInvoice} QueueInvoice
  * @typedef {import('../utils/types.js').ReviewRun} ReviewRun
- * @typedef {import('../utils/types.js').Risk} Risk
- * @typedef {import('../utils/types.js').RunStatus} RunStatus
  * @typedef {import('../utils/types.js').Stats} Stats
  * @typedef {import('../utils/types.js').Status} Status
+ * @typedef {import('../utils/types.js').VendorRun} VendorRun
  */
 
 /** @returns {Promise<Stats>} */
@@ -17,25 +17,20 @@ export function fetchReviewStats() {
 
 /**
  * @param {string} qs
- * @returns {Promise<QueueRun[]>}
+ * @returns {Promise<QueueInvoice[]>}
  */
-export function fetchReviewRuns(qs) {
-  return /** @type {Promise<{ runs: QueueRun[] }>} */ (api(`/api/review/runs${qs ? `?${qs}` : ''}`)).then((r) => r.runs);
+export function fetchQueue(qs) {
+  return /** @type {Promise<{ invoices: QueueInvoice[] }>} */ (api(`/api/review/queue${qs ? `?${qs}` : ''}`))
+    .then((r) => r.invoices);
 }
 
 /**
+ * One run. The server decides which shape comes back: a reviewer gets everything, a
+ * vendor gets the narrower view of their own invoice.
  * @param {string} id
- * @returns {Promise<{ merchant: { legalName: string, tradeName: string | null, state: string }, runs: Array<{ id: string, runNumber: number, status: RunStatus, risk: Risk | null, startedAt: string }> }>}
+ * @returns {Promise<ReviewRun | VendorRun>}
  */
-export function fetchMerchantHistory(id) {
-  return api(`/api/review/merchants/${id}`);
-}
-
-/**
- * @param {string} id
- * @returns {Promise<ReviewRun>}
- */
-export function fetchReviewRun(id) {
+export function fetchRun(id) {
   return api(`/api/runs/${id}`);
 }
 

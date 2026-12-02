@@ -5,7 +5,6 @@ import { newId } from '../db/database.js';
 import { HttpError } from '../http/middleware/error.js';
 import { insertAuditEvent } from '../repositories/audit.js';
 import { findUserByEmail, insertUserIfAbsent, userExistsByEmail } from '../repositories/users.js';
-import { insertVendor } from '../repositories/vendors.js';
 
 /**
  * @typedef {import('../types.js').Config} Config

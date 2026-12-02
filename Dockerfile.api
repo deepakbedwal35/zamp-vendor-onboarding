@@ -1,5 +1,5 @@
 # API + queue worker image (same code, different command), which also serves the built web app.
-# Build from the repo root:  docker build -f Dockerfile.api -t onboard-api .
+# Build from the repo root:  docker build -f Dockerfile.api -t invoicecheck-api .
 # (It lives at the repo root because the image needs backend/rules and frontend too.)
 
 # ---- Stage 1: build the web app into static files ----
@@ -9,8 +9,8 @@ COPY package.json package-lock.json ./
 COPY backend/rules backend/rules
 COPY backend/api/package.json backend/api/
 COPY frontend frontend
-RUN npm ci --workspace @onboard/web --no-audit --no-fund
-RUN npm run build --workspace @onboard/web
+RUN npm ci --workspace @ap/web --no-audit --no-fund
+RUN npm run build --workspace @ap/web
 
 # ---- Stage 2: the API and worker ----
 FROM node:22-slim
@@ -22,7 +22,7 @@ COPY backend/rules/package.json backend/rules/
 COPY backend/api/package.json backend/api/
 COPY frontend/package.json frontend/
 # Only the API workspace (and the rules package it links to), not the web app toolchain.
-RUN npm ci --workspace @onboard/api --no-audit --no-fund
+RUN npm ci --workspace @ap/api --no-audit --no-fund
 
 COPY backend/rules backend/rules
 COPY backend/api backend/api

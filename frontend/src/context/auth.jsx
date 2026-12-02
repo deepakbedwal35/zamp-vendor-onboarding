@@ -1,46 +1,34 @@
-// Route guards for role-based access control and home redirection (used by App.jsx).
-import { useQuery } from '@tanstack/react-query';
+// Route guards: who may see which screens, and where each role starts.
 import { Navigate, Outlet } from 'react-router';
 import { Header } from '../components/Layout.jsx';
 import { Loading } from '../components/ui/ui.jsx';
-import { homeFor, useMe } from '../hooks/useMe.js';
-import { fetchApplications } from '../services/applications.js';
+import { homeFor, useSession } from '../hooks/useMe.js';
 
 /**
  * @typedef {import('../utils/types.js').Role} Role
  */
 
 /**
- * Only lets in the listed roles; a logged-out user goes to /login.
+ * Only lets the listed roles through; anyone else goes to their own home, and a
+ * visitor to the login form.
+ *
+ * This is convenience, not security: every protected route is also checked on the
+ * server, so hiding a screen here is never the only thing standing in the way.
+ *
  * @param {{ roles: Role[] }} props
  */
 export function RequireRole({ roles }) {
-  const me = useMe();
-  if (me.isPending) return <Loading />;
-  if (me.isError || !me.data) return <Navigate to="/login" replace />;
-  if (!roles.includes(me.data.role)) return <Navigate to={homeFor(me.data.role)} replace />;
+  const session = useSession();
+  if (session.isPending) return <Loading />;
+  const user = session.data?.user;
+  if (!user) return <Navigate to="/login" replace />;
+  if (!roles.includes(user.role)) return <Navigate to={homeFor(user.role)} replace />;
   return (
     <>
-      <Header user={me.data} />
+      <Header user={user} />
       <main className="mx-auto max-w-6xl px-4 py-6 sm:py-8">
         <Outlet />
       </main>
     </>
   );
-}
-
-/** "/" sends each role to its home; a merchant with no runs starts at /apply. */
-export function RoleHome() {
-  const me = useMe();
-  const isMerchant = me.data?.role === 'merchant';
-  const runs = useQuery({
-    queryKey: ['applications'],
-    // Same key and shape as ApplicationsPage, which reads this cache.
-    queryFn: fetchApplications,
-    enabled: isMerchant,
-  });
-  if (me.isPending || (isMerchant && runs.isPending)) return <Loading />;
-  if (!me.data) return <Navigate to="/login" replace />;
-  if (isMerchant && runs.data?.length === 0) return <Navigate to="/apply" replace />;
-  return <Navigate to={homeFor(me.data.role)} replace />;
 }

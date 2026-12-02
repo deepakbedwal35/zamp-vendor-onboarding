@@ -10,15 +10,15 @@ services:
   db:
     image: postgres:17-alpine
     environment:
-      POSTGRES_USER: onboard
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-onboard-local-dev}
-      POSTGRES_DB: onboardcheck
+      POSTGRES_USER: invoicecheck
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-invoicecheck-local-dev}
+      POSTGRES_DB: invoicecheck
     ports:
       - "127.0.0.1:5433:5432" # host port 5433, so it never clashes with a locally installed Postgres on 5432
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U onboard -d onboardcheck"]
+      test: ["CMD-SHELL", "pg_isready -U invoicecheck -d invoicecheck"]
       interval: 2s
       timeout: 3s
       retries: 20
@@ -45,7 +45,7 @@ services:
     environment: &api-env
       NODE_ENV: development
       PORT: 4000
-      DATABASE_URL: postgres://onboard:${POSTGRES_PASSWORD:-onboard-local-dev}@db:5432/onboardcheck
+      DATABASE_URL: postgres://invoicecheck:${POSTGRES_PASSWORD:-invoicecheck-local-dev}@db:5432/invoicecheck
       JWT_SECRET: ${JWT_SECRET:-} # set this (32+ chars) to run more than one API copy, so they all accept the same sessions
       AI_SERVICE_URL: http://ai:8000
       AI_INTERNAL_TOKEN: ${AI_INTERNAL_TOKEN:-local-dev-token}

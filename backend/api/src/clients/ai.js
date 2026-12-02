@@ -31,14 +31,20 @@ const meta = z
     outputTokens: m.output_tokens,
   }));
 
-/** Where on the page a value was read from, so a reviewer can check it against the PDF. */
+/**
+ * Where on the page a value was read from, so a reviewer can check it against the PDF.
+ *
+ * Every member is nullish rather than merely optional: the AI service is Python, and
+ * Pydantic serialises an absent value as an explicit null rather than omitting the
+ * key. A schema that only allowed omission would reject every real response.
+ */
 const provenance = z
   .object({
-    page: z.number().int().positive().max(100).optional(),
-    snippet: z.string().max(300).optional(),
-    source: z.enum(['text_layer', 'ocr', 'inferred']).optional(),
+    page: z.number().int().positive().max(100).nullish(),
+    snippet: z.string().max(300).nullish(),
+    source: z.enum(['text_layer', 'ocr', 'inferred']).nullish(),
   })
-  .optional();
+  .nullish();
 
 /** Values arrive as strings: the rules parse amounts and dates, so the model never has to. */
 const field = z.object({
@@ -48,15 +54,17 @@ const field = z.object({
 });
 
 const lineItem = z.object({
-  description: field.optional(),
-  quantity: field.optional(),
-  unitPrice: field.optional(),
-  amount: field.optional(),
-  taxRate: field.optional(),
-  taxInclusive: z.object({ value: z.boolean().nullable(), confidence: z.number().min(0).max(1) }).optional(),
+  description: field.nullish(),
+  quantity: field.nullish(),
+  unitPrice: field.nullish(),
+  amount: field.nullish(),
+  taxRate: field.nullish(),
+  taxInclusive: z
+    .object({ value: z.boolean().nullable(), confidence: z.number().min(0).max(1) })
+    .nullish(),
 });
 
-const extractResponse = z.object({
+export const extractResponse = z.object({
   is_scanned: z.boolean(),
   hidden_text: z.object({
     found: z.boolean(),
@@ -70,14 +78,14 @@ const extractResponse = z.object({
   meta,
 });
 
-const judgeResponse = z.object({
+export const judgeResponse = z.object({
   verdict: z.enum(['same_entity', 'different_entity', 'unsure']),
   confidence: z.number().min(0).max(1),
   reasoning: z.string().max(1000),
   meta,
 });
 
-const draftResponse = z.object({
+export const draftResponse = z.object({
   subject: z.string().max(300),
   body: z.string().max(5000),
   covered_action_ids: z.array(z.string().max(60)).max(30),
